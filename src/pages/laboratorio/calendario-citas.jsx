@@ -45,7 +45,9 @@ const TIPOS_ESTUDIO_CALENDARIO = [
 	{ id: "resonancia", tipoEstudio: "Resonancia", label: "Resonancias", aliases: ["resonancia", "resonancias", "rm", "irm"] },
 ];
 
-const BLOQUES_CALENDARIO = Array.from({ length: 26 }, (_, indice) => {
+// De 7:00 de la mañana a 8:00 de la noche: la última cita del día se agenda a
+// las 8. Antes la rejilla acababa en 7:30 y no había dónde poner esa cita.
+const BLOQUES_CALENDARIO = Array.from({ length: 27 }, (_, indice) => {
 	const total = 420 + indice * 30;
 	const hora = Math.floor(total / 60);
 	const minuto = total % 60;
@@ -235,7 +237,7 @@ const CalendarioCitas = () => {
 		[citasConsultadas, ajustes],
 	);
 
-	// Buscar al paciente a ojo en una rejilla de 26 renglones por seis columnas
+	// Buscar al paciente a ojo en una rejilla de 27 renglones por seis columnas
 	// no es práctico: el buscador acota la agenda del día al paciente capturado,
 	// sin tocar la fecha ni la sucursal consultadas.
 	const [busquedaPaciente, setBusquedaPaciente] = useState("");
@@ -247,7 +249,7 @@ const CalendarioCitas = () => {
 		);
 	}, [citasDelDia, busquedaPaciente]);
 
-	// Con la agenda filtrada, dar con el renglón entre 26 horarios y seis
+	// Con la agenda filtrada, dar con el renglón entre 27 horarios y seis
 	// columnas sigue costando: se dice de una vez a qué hora y en qué estudio
 	// quedó cada coincidencia, y su tarjeta se resalta.
 	const coincidencias = useMemo(() => {

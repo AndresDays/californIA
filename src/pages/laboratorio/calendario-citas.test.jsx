@@ -131,7 +131,10 @@ test("muestra agenda diaria por horas y columnas de tipo de estudio", () => {
 	expect(screen.getByRole("rowheader", { name: "7:00 AM" })).toBeInTheDocument();
 	expect(screen.getByRole("rowheader", { name: "7:30 AM" })).toBeInTheDocument();
 	expect(screen.getByRole("rowheader", { name: "7:30 PM" })).toBeInTheDocument();
-	expect(screen.queryByRole("rowheader", { name: "8:00 PM" })).not.toBeInTheDocument();
+	// La última cita del día se agenda a las 8 de la noche.
+	expect(screen.getByRole("rowheader", { name: "8:00 PM" })).toBeInTheDocument();
+	expect(screen.getByLabelText("Crear cita de Tomografías el 2026-07-15 a las 20:00")).toBeInTheDocument();
+	expect(screen.queryByRole("rowheader", { name: "8:30 PM" })).not.toBeInTheDocument();
 
 	expect(screen.getByRole("columnheader", { name: /ultrasonido/i })).toBeInTheDocument();
 	expect(screen.getByRole("columnheader", { name: /tomograf/i })).toBeInTheDocument();
@@ -203,7 +206,7 @@ test("el buscador ignora acentos y avisa cuando no hay coincidencias", () => {
 	).toBeInTheDocument();
 });
 
-// Filtrar la agenda no basta: entre 26 horarios y seis columnas la cita sigue
+// Filtrar la agenda no basta: entre 27 horarios y seis columnas la cita sigue
 // costando de encontrar, así que se dice a qué hora quedó.
 test("el buscador dice a que hora es la cita encontrada", () => {
 	render(<CalendarioCitas />);
