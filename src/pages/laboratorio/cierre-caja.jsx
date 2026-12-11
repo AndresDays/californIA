@@ -20,6 +20,7 @@ import {
 import { resumirMovimientosCaja } from "../../utils/pagos-ventas";
 import { esErrorTablaInexistente } from "../../utils/supabase-errors";
 import { crearRangoFechaMexico } from "../../utils/fecha-mexico";
+import { resolverAlcanceReporte } from "../../utils/permisos-rol";
 import "./cierre-caja.css";
 
 const ModalAperturaCaja = ({ onConfirmar, onCerrar, montoActual }) => {
@@ -183,6 +184,21 @@ const CierreCaja = () => {
 	const [sucursalSeleccionada, setSucursalSeleccionada] = useState("");
 	const [empleados, setEmpleados] = useState([]);
 	const [usuarioSeleccionado, setUsuarioSeleccionado] = useState("");
+	// Sólo Director - Radiólogo y Administración revisan la caja de cualquiera:
+	// los demás ven su propio corte en su sucursal y esos dos filtros quedan
+	// apagados. El empleado del corte es su cuenta de acceso (auth_uuid), que es
+	// con la que se registran los movimientos.
+	const {
+		vendedor: usuarioCorte,
+		sucursal: sucursalCorte,
+		fijo: alcanceFijo,
+	} = resolverAlcanceReporte({
+		rol: empleadoData?.rol,
+		idEmpleado: empleadoData?.auth_uuid || user?.id,
+		idSucursal: empleadoData?.id_sucursal,
+		vendedorSeleccionado: usuarioSeleccionado,
+		sucursalSeleccionada,
+	});
 	const [montoApertura, setMontoApertura] = useState(0);
 
 	const [ventas, setVentas] = useState({ efectivo: 0, tarjeta: 0, transfer: 0, credito: 0 });
@@ -216,12 +232,12 @@ const CierreCaja = () => {
 
 	useEffect(() => {
 		cargarCorteCaja();
-	}, [fechaActual, sucursalSeleccionada, usuarioSeleccionado]);
+	}, [fechaActual, sucursalCorte, usuarioCorte]);
 
 	useEffect(() => {
-		const sucursal = sucursales.find((s) => String(s.id_sucursal) === String(sucursalSeleccionada));
+		const sucursal = sucursales.find((s) => String(s.id_sucursal) === String(sucursalCorte));
 		setSucursalActual(sucursal || null);
-	}, [setSucursalActual, sucursales, sucursalSeleccionada]);
+	}, [setSucursalActual, sucursales, sucursalCorte]);
 
 	useEffect(() => {
 		if (!notificacion) return;
@@ -272,8 +288,8 @@ const CierreCaja = () => {
 				.select("*")
 				.gte("created_at", inicio)
 				.lt("created_at", fin);
-			if (sucursalSeleccionada) query = query.eq("id_sucursal", sucursalSeleccionada);
-			if (usuarioSeleccionado) query = query.eq("actor_auth_uuid", usuarioSeleccionado);
+			if (sucursalCorte) query = query.eq("id_sucursal", sucursalCorte);
+			if (usuarioCorte) query = query.eq("actor_auth_uuid", usuarioCorte);
 
 			const { data, error } = await query;
 			if (error) {
@@ -322,13 +338,13 @@ const CierreCaja = () => {
 			.select("total, pago_recibido, forma_pago, estado, id_sucursal, id_empleado")
 			.gte("fecha_venta", inicio)
 			.lt("fecha_venta", fin);
-		if (sucursalSeleccionada) query = query.eq("id_sucursal", sucursalSeleccionada);
+		if (sucursalCorte) query = query.eq("id_sucursal", sucursalCorte);
 		const { data, error } = await query;
 		if (error) throw error;
 		const vs = filtrarVentasCortePorRecepcionista(
 			data || [],
 			empleados,
-			usuarioSeleccionado,
+			usuarioCorte,
 		);
 		const suma = (forma) =>
 			normalizarMontoCajaPorForma(
@@ -352,7 +368,7 @@ const CierreCaja = () => {
 
 	const handleAperturaCaja = async (monto, nota) => {
 		try {
-			const sucursalObj = sucursales.find((s) => s.id_sucursal === sucursalSeleccionada);
+			const sucursalObj = sucursales.find((s) => String(s.id_sucursal) === String(sucursalCorte));
 			const montoRedondeado = normalizarMontoCajaPorForma(monto, "efectivo");
 			const { error } = await supabase.from("movimientos_pago_venta").insert({
 				tipo_movimiento: "ajuste",
@@ -360,7 +376,7 @@ const CierreCaja = () => {
 				forma_pago: "efectivo",
 				motivo: "apertura_caja",
 				referencia: nota || null,
-				id_sucursal: sucursalSeleccionada || null,
+				id_sucursal: sucursalCorte || null,
 				sucursal: sucursalObj?.nombre || null,
 				actor_nombre: empleadoData?.nombre || null,
 				actor_rol: empleadoData?.rol || null,
@@ -378,7 +394,7 @@ const CierreCaja = () => {
 
 	const handleNuevoMovimiento = async ({ tipo, concepto, formaPago, monto }) => {
 		try {
-			const sucursalObj = sucursales.find((s) => s.id_sucursal === sucursalSeleccionada);
+			const sucursalObj = sucursales.find((s) => String(s.id_sucursal) === String(sucursalCorte));
 			const motivo = tipo === "ingreso" ? "movimiento_manual_ingreso" : "movimiento_manual_egreso";
 			const montoRedondeado = normalizarMontoCajaPorForma(monto, formaPago);
 			const { error } = await supabase.from("movimientos_pago_venta").insert({
@@ -387,7 +403,7 @@ const CierreCaja = () => {
 				forma_pago: formaPago.toLowerCase(),
 				motivo,
 				referencia: concepto,
-				id_sucursal: sucursalSeleccionada || null,
+				id_sucursal: sucursalCorte || null,
 				sucursal: sucursalObj?.nombre || null,
 				actor_nombre: empleadoData?.nombre || null,
 				actor_rol: empleadoData?.rol || null,
@@ -436,7 +452,7 @@ const CierreCaja = () => {
 
 	const fmt = (n) => `$${limitarMontoCajaADosDecimales(n).toFixed(2)}`;
 	const fmtForma = (n, formaPago) => `$${formatearMontoCajaPorForma(n, formaPago)}`;
-	const nombreSucursal = sucursales.find((s) => s.id_sucursal === sucursalSeleccionada)?.nombre || "Todas";
+	const nombreSucursal = sucursales.find((s) => String(s.id_sucursal) === String(sucursalCorte))?.nombre || "Todas";
 
 	return (
 		<PageLayout empleadoData={empleadoData} formatRol={formatRol} getPrimerNombre={getPrimerNombre}>
@@ -484,13 +500,23 @@ const CierreCaja = () => {
 								Sucursal
 							</label>
 							<select
-								value={sucursalSeleccionada}
+								value={sucursalCorte}
 								onChange={(e) => setSucursalSeleccionada(e.target.value)}
-								className="select-sucursal-cierre">
-								<option value="">Todas las sucursales</option>
-								{sucursales.map((s) => (
-									<option key={s.id_sucursal} value={s.id_sucursal}>{s.nombre}</option>
-								))}
+								className="select-sucursal-cierre"
+								aria-label="Sucursal"
+								disabled={alcanceFijo}>
+								{alcanceFijo ? (
+									<option value={sucursalCorte}>
+										{sucursales.find((s) => String(s.id_sucursal) === String(sucursalCorte))?.nombre || "Mi sucursal"}
+									</option>
+								) : (
+									<>
+										<option value="">Todas las sucursales</option>
+										{sucursales.map((s) => (
+											<option key={s.id_sucursal} value={s.id_sucursal}>{s.nombre}</option>
+										))}
+									</>
+								)}
 							</select>
 						</div>
 						<div className="usuario-grupo">
@@ -499,13 +525,21 @@ const CierreCaja = () => {
 								Empleado
 							</label>
 							<select
-								value={usuarioSeleccionado}
+								value={usuarioCorte}
 								onChange={(e) => setUsuarioSeleccionado(e.target.value)}
-								className="select-usuario-cierre">
-								<option value="">Todos los empleados</option>
-								{empleados.map((e) => (
-									<option key={e.auth_uuid || e.nombre} value={e.auth_uuid || ""}>{e.nombre}</option>
-								))}
+								className="select-usuario-cierre"
+								aria-label="Empleado"
+								disabled={alcanceFijo}>
+								{alcanceFijo ? (
+									<option value={usuarioCorte}>{empleadoData?.nombre || "Mi corte"}</option>
+								) : (
+									<>
+										<option value="">Todos los empleados</option>
+										{empleados.map((e) => (
+											<option key={e.auth_uuid || e.nombre} value={e.auth_uuid || ""}>{e.nombre}</option>
+										))}
+									</>
+								)}
 							</select>
 						</div>
 						<div className="monto-apertura-section">

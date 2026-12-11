@@ -1,5 +1,5 @@
 import { sidebarItems } from "../components/sidebar-menu";
-import { esRolReporteSoloHoy } from "./permisos-rol";
+import { puedeVerCortesDeTodos } from "./permisos-rol";
 import { puedeSubirImagenRadiologia } from "./radiologia-permisos";
 import {
 	atiendeRecepcion,
@@ -26,7 +26,7 @@ describe("rol técnico - recepción", () => {
 		expect(esTecnicoRadiologia(ROL)).toBe(true);
 		expect(atiendeRecepcion(ROL)).toBe(true);
 		expect(puedeSubirImagenRadiologia({ rol: ROL })).toBe(true);
-		expect(esRolReporteSoloHoy(ROL)).toBe(true);
+		expect(puedeVerCortesDeTodos(ROL)).toBe(false);
 		expect(rutaInicialPorRol(ROL)).toBe("/dashboard");
 	});
 

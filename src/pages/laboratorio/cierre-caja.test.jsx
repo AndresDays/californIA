@@ -29,6 +29,7 @@ jest.mock('../../lib/supabase-client', () => {
       select:      jest.fn().mockReturnThis(),
       eq:          jest.fn().mockReturnThis(),
       gte:         jest.fn().mockReturnThis(),
+      lt:          jest.fn().mockReturnThis(),
       lte:         jest.fn(() => Promise.resolve({ data: [], error: null })),
       order:       jest.fn(() => Promise.resolve({ data: [], error: null })),
       single:      jest.fn(() => Promise.resolve({ data: null, error: null })),
@@ -44,6 +45,14 @@ jest.mock('../../lib/supabase-client', () => {
 });
 
 import CierreCaja from './cierre-caja';
+import { supabase } from '../../lib/supabase-client';
+import { useSessionStore } from '../../store/session-store';
+
+// Las pruebas de siempre son de administración, que ve la caja de todos.
+const ADMIN = { nombre: 'Admin', rol: 'administrador', id_sucursal: 1, auth_uuid: 'user-cierre' };
+beforeEach(() => {
+  act(() => useSessionStore.setState({ empleadoData: ADMIN }));
+});
 
 const renderCierre = () => {
   render(<CierreCaja />);
@@ -140,3 +149,42 @@ describe('CierreCaja — Modal de nuevo movimiento', () => {
     expect(screen.getByText('El concepto es obligatorio.')).toBeInTheDocument();
   });
 });
+
+// Sólo Director - Radiólogo y Administración revisan la caja de cualquiera.
+describe('CierreCaja — fuera de dirección y administración', () => {
+  const RECEPCIONISTA = { nombre: 'Ana Ruiz', rol: 'recepcionista', id_sucursal: 2, auth_uuid: 'auth-ana' };
+
+  beforeEach(() => {
+    act(() => useSessionStore.setState({ empleadoData: RECEPCIONISTA }));
+    supabase.from.mockClear();
+  });
+
+  test('sucursal y empleado quedan fijos en su propio corte', () => {
+    renderCierre();
+    expect(screen.getByLabelText('Sucursal')).toBeDisabled();
+    expect(screen.getByLabelText('Empleado')).toBeDisabled();
+    expect(screen.getByLabelText('Empleado')).toHaveDisplayValue('Ana Ruiz');
+    expect(screen.queryByDisplayValue('Todos los empleados')).not.toBeInTheDocument();
+  });
+
+  test('la consulta del corte se limita a sus movimientos y su sucursal', async () => {
+    await act(async () => {
+      renderCierre();
+    });
+    const consultas = supabase.from.mock.calls
+      .map(([tabla], indice) => [tabla, supabase.from.mock.results[indice].value])
+      .filter(([tabla]) => tabla === 'movimientos_pago_venta');
+    expect(consultas.length).toBeGreaterThan(0);
+    const [, cadena] = consultas.at(-1);
+    expect(cadena.eq).toHaveBeenCalledWith('id_sucursal', '2');
+    expect(cadena.eq).toHaveBeenCalledWith('actor_auth_uuid', 'auth-ana');
+  });
+
+  test.each(['radiologo', 'administrador'])('%s puede elegir sucursal y empleado', (rol) => {
+    act(() => useSessionStore.setState({ empleadoData: { ...RECEPCIONISTA, rol } }));
+    renderCierre();
+    expect(screen.getByLabelText('Sucursal')).not.toBeDisabled();
+    expect(screen.getByLabelText('Empleado')).not.toBeDisabled();
+  });
+});
+

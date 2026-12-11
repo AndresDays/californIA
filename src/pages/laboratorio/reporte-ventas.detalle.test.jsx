@@ -10,7 +10,7 @@ jest.mock("../../components/page-layout.jsx", () => ({
 }));
 jest.mock("../../hooks/use-empleado-actual", () => ({
 	useEmpleadoActual: () => ({
-		empleadoData: { nombre: "Ana" },
+		empleadoData: { nombre: "Ana", rol: "administrador" },
 		formatRol: () => "Recepcionista",
 		getPrimerNombre: () => "Ana",
 	}),

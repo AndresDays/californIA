@@ -1,7 +1,7 @@
 import {
-	esRolReporteSoloHoy,
-	resolverRangoReporteVentas,
-	resolverVendedorReporteVentas,
+	SIN_EMPLEADO_IDENTIFICADO,
+	puedeVerCortesDeTodos,
+	resolverAlcanceReporte,
 	esEstudioLaboratorio,
 	esRolSoloLaboratorio,
 	filtrarEstudiosSoloLaboratorio,
@@ -78,65 +78,47 @@ describe("filtrarEstudiosSoloLaboratorio", () => {
 	});
 });
 
-// Recepción cuadra su turno con el reporte de ventas: ve el movimiento del día
-// y no puede moverse de ahí.
-describe("rango del reporte de ventas por rol", () => {
-	test("recepcion se reconoce con y sin acento", () => {
-		expect(esRolReporteSoloHoy("recepcionista")).toBe(true);
-		expect(esRolReporteSoloHoy("Recepción")).toBe(true);
-		expect(esRolReporteSoloHoy("administrador")).toBe(false);
-		expect(esRolReporteSoloHoy("quimico")).toBe(false);
+// Sólo Director - Radiólogo y Administración ven el corte de cualquiera.
+describe("alcance del reporte de ventas por rol", () => {
+	test("dirección, administración y desarrollo ven a todos", () => {
+		["radiologo", "Radiólogo Director", "administrador", "admin", "desarrollador"].forEach((rol) =>
+			expect(puedeVerCortesDeTodos(rol)).toBe(true),
+		);
+		["recepcionista", "Recepción", "tecnico_recepcion", "Técnico - Recepción", "quimico", "tecnico", ""].forEach(
+			(rol) => expect(puedeVerCortesDeTodos(rol)).toBe(false),
+		);
 	});
 
-	test("a recepcion se le fija el dia en curso aunque pida otro periodo", () => {
+	test("los demás quedan fijos en sus ventas y su sucursal aunque pidan otra", () => {
 		expect(
-			resolverRangoReporteVentas({
+			resolverAlcanceReporte({
 				rol: "recepcionista",
-				fechaInicial: "2026-01-01",
-				fechaFinal: "2026-12-31",
-				hoy: "2026-09-10",
+				idEmpleado: 7,
+				idSucursal: 1,
+				vendedorSeleccionado: "3",
+				sucursalSeleccionada: "2",
 			}),
-		).toEqual({ fechaInicial: "2026-09-10", fechaFinal: "2026-09-10", fijo: true });
+		).toEqual({ vendedor: "7", sucursal: "1", fijo: true });
 	});
 
-	test("los demas roles conservan el periodo que consultaron", () => {
+	test("dirección conserva lo que eligió", () => {
 		expect(
-			resolverRangoReporteVentas({
-				rol: "administrador",
-				fechaInicial: "2026-09-01",
-				fechaFinal: "2026-09-10",
-				hoy: "2026-09-10",
+			resolverAlcanceReporte({
+				rol: "radiologo",
+				idEmpleado: 1,
+				idSucursal: 1,
+				vendedorSeleccionado: "3",
+				sucursalSeleccionada: "2",
 			}),
-		).toEqual({ fechaInicial: "2026-09-01", fechaFinal: "2026-09-10", fijo: false });
+		).toEqual({ vendedor: "3", sucursal: "2", fijo: false });
 	});
 
-	// Sin fecha de hoy resuelta no se puede fijar nada: se deja lo que hay en
-	// vez de consultar un rango vacío.
-	test("sin dia de hoy no se fija el rango", () => {
-		expect(
-			resolverRangoReporteVentas({ rol: "recepcionista", fechaInicial: "2026-09-01", fechaFinal: "2026-09-02" }),
-		).toEqual({ fechaInicial: "2026-09-01", fechaFinal: "2026-09-02", fijo: false });
-	});
-});
-
-// Mañana y tarde entregan cada una su corte: recepción ve sólo sus ventas.
-describe("vendedor del reporte de ventas", () => {
-	test("recepción queda fija en sus propias ventas", () => {
-		expect(
-			resolverVendedorReporteVentas({ rol: "Recepción", idEmpleado: 7, vendedorSeleccionado: "3" }),
-		).toEqual({ vendedor: "7", fijo: true });
-	});
-
-	test("los demás roles conservan el vendedor que eligieron", () => {
-		expect(
-			resolverVendedorReporteVentas({ rol: "administrador", idEmpleado: 1, vendedorSeleccionado: "3" }),
-		).toEqual({ vendedor: "3", fijo: false });
-	});
-
-	// Mientras carga la sesión no se fija nada, para no dejar el reporte vacío.
-	test("sin empleado identificado no se fija el vendedor", () => {
-		expect(
-			resolverVendedorReporteVentas({ rol: "recepcionista", vendedorSeleccionado: "" }),
-		).toEqual({ vendedor: "", fijo: false });
+	// Mientras carga la sesión no se muestra el corte de todos por un momento.
+	test("sin empleado identificado no casa con nadie", () => {
+		expect(resolverAlcanceReporte({ rol: "recepcionista" })).toEqual({
+			vendedor: SIN_EMPLEADO_IDENTIFICADO,
+			sucursal: "",
+			fijo: true,
+		});
 	});
 });
