@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 jest.mock("./reporte-ventas.css", () => ({}));
@@ -14,11 +14,14 @@ jest.mock("../../components/page-layout.jsx", () => ({
 jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn() }));
 jest.mock("../../assets/calendarioIcono.png", () => "calendarioIcono.png");
 
-// Recepción cuadra su turno con este reporte: sólo el día en curso.
+// Sólo Director - Radiólogo y Administración ven el corte de cualquiera; el
+// resto ve lo suyo en su sucursal, con las fechas que quiera.
+const RECEPCIONISTA = { id_empleado: 7, nombre: "Ana Ruiz", rol: "recepcionista", id_sucursal: 1 };
+let mockEmpleado = RECEPCIONISTA;
 jest.mock("../../context/auth-context", () => ({
 	useAuth: () => ({
 		user: { id: "user-recepcion", email: "recepcion@test.com" },
-		empleadoData: { id_empleado: 7, nombre: "Ana Ruiz", rol: "recepcionista", id_sucursal: 1 },
+		empleadoData: mockEmpleado,
 	}),
 }));
 
@@ -32,6 +35,7 @@ const mockVentasDelDia = [
 		folio: "FOLIO-MANANA",
 		fecha_venta: new Date().toISOString(),
 		id_empleado: 3,
+		id_sucursal: 1,
 		empleados: { nombre: "Blanca Avila" },
 		total: 2450,
 		estudios_venta: [],
@@ -41,8 +45,21 @@ const mockVentasDelDia = [
 		folio: "FOLIO-TARDE",
 		fecha_venta: new Date().toISOString(),
 		id_empleado: 7,
+		id_sucursal: 1,
 		empleados: { nombre: "Ana Ruiz" },
 		total: 1000,
+		estudios_venta: [],
+	},
+	// La misma recepcionista cubrió un rato en otra sucursal: ese corte es de
+	// aquella sucursal.
+	{
+		id_venta: 3,
+		folio: "FOLIO-OTRA-SUCURSAL",
+		fecha_venta: new Date().toISOString(),
+		id_empleado: 7,
+		id_sucursal: 2,
+		empleados: { nombre: "Ana Ruiz" },
+		total: 500,
 		estudios_venta: [],
 	},
 ];
@@ -71,9 +88,6 @@ jest.mock("../../lib/supabase-client", () => {
 
 import ReporteVentas from "./reporte-ventas";
 
-const hoyMexico = () =>
-	new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-
 const renderReporte = async () => {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	await act(async () => {
@@ -85,52 +99,73 @@ const renderReporte = async () => {
 	});
 };
 
-describe("Reporte de ventas con rol de recepción", () => {
+describe("Reporte de ventas fuera de dirección y administración", () => {
 	beforeEach(() => {
 		rangosConsultados.length = 0;
 		localStorage.clear();
+		mockEmpleado = RECEPCIONISTA;
 	});
 
-	test("consulta únicamente el día en curso", async () => {
+	// El calendario de las fechas se abre: puede consultar su propio histórico.
+	test("puede elegir las fechas y se consulta ese periodo", async () => {
 		await renderReporte();
 
-		const hoy = hoyMexico();
-		expect(rangosConsultados.length).toBeGreaterThan(0);
-		expect(rangosConsultados.at(-1)).toEqual({ fechaInicial: hoy, fechaFinal: hoy });
-	});
-
-	test("las fechas quedan en hoy y no se pueden cambiar", async () => {
-		await renderReporte();
-
-		const hoy = hoyMexico();
 		const inicial = screen.getByLabelText("Fecha inicial");
 		const final = screen.getByLabelText("Fecha final");
+		expect(inicial).not.toBeDisabled();
+		expect(final).not.toBeDisabled();
 
-		expect(inicial).toHaveValue(hoy);
-		expect(final).toHaveValue(hoy);
-		expect(inicial).toBeDisabled();
-		expect(final).toBeDisabled();
+		await act(async () => {
+			fireEvent.change(inicial, { target: { value: "2026-11-01" } });
+			fireEvent.change(final, { target: { value: "2026-11-30" } });
+		});
+		expect(rangosConsultados.at(-1)).toEqual({ fechaInicial: "2026-11-01", fechaFinal: "2026-11-30" });
 	});
 
-	test("se avisa por qué el periodo no se puede mover", async () => {
+	test("se avisa que sólo ve sus ventas en su sucursal", async () => {
 		await renderReporte();
-		expect(screen.getByText(/sólo tus ventas de hoy/i)).toBeInTheDocument();
+		expect(screen.getByText(/sólo tus ventas en tu sucursal/i)).toBeInTheDocument();
 	});
 
-	// Mañana y tarde entregan cada una su corte: la recepcionista sólo ve lo
-	// que registró ella, no lo del turno anterior.
-	test("sólo salen las ventas que registró quien tiene la sesión", async () => {
+	// Mañana y tarde entregan cada una su corte, y una sucursal no revisa la
+	// caja de otra.
+	test("sólo salen las ventas que registró ella en su sucursal", async () => {
 		await renderReporte();
 
 		expect(screen.getAllByText("FOLIO-TARDE").length).toBeGreaterThan(0);
 		expect(screen.queryByText("FOLIO-MANANA")).not.toBeInTheDocument();
+		expect(screen.queryByText("FOLIO-OTRA-SUCURSAL")).not.toBeInTheDocument();
 	});
 
-	test("el vendedor queda fijo en ella", async () => {
+	test("vendedor y sucursal quedan fijos", async () => {
 		await renderReporte();
 
 		const vendedor = screen.getByLabelText("Vendedor");
 		expect(vendedor).toBeDisabled();
 		expect(vendedor).toHaveDisplayValue("Ana Ruiz");
+		expect(screen.getByLabelText("Sucursal")).toBeDisabled();
+	});
+
+	test.each(["tecnico_recepcion", "quimico", "tecnico"])("%s tampoco ve el corte de otros", async (rol) => {
+		mockEmpleado = { ...RECEPCIONISTA, rol };
+		await renderReporte();
+
+		expect(screen.getByLabelText("Vendedor")).toBeDisabled();
+		expect(screen.queryByText("FOLIO-MANANA")).not.toBeInTheDocument();
+	});
+});
+
+describe("Reporte de ventas para dirección y administración", () => {
+	beforeEach(() => localStorage.clear());
+
+	test.each(["radiologo", "administrador"])("%s ve a todos y puede filtrar", async (rol) => {
+		mockEmpleado = { ...RECEPCIONISTA, rol };
+		await renderReporte();
+
+		expect(screen.getByLabelText("Vendedor")).not.toBeDisabled();
+		expect(screen.getByLabelText("Sucursal")).not.toBeDisabled();
+		expect(screen.getAllByText("FOLIO-MANANA").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("FOLIO-OTRA-SUCURSAL").length).toBeGreaterThan(0);
+		expect(screen.queryByText(/sólo tus ventas/i)).not.toBeInTheDocument();
 	});
 });

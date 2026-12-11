@@ -194,6 +194,7 @@
 	border-radius: 6px;
 	padding: 0.4rem 0.6rem;
 	transition: border-color 0.2s;
+	cursor: pointer;
 }
 
 .rv-input-mock:focus-within {

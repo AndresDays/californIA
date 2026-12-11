@@ -25,7 +25,7 @@ import {
 import { clientesParaFiltro } from "../../utils/clientes-seleccionables";
 import { useBusquedaPersistente } from "../../hooks/use-busqueda-persistente";
 import { useFechaPersistente } from "../../hooks/use-fecha-persistente";
-import { resolverRangoReporteVentas, resolverVendedorReporteVentas } from "../../utils/permisos-rol";
+import { resolverAlcanceReporte } from "../../utils/permisos-rol";
 import {
 	agruparEstudiosVendidos,
 	agruparVentasPorDia,
@@ -59,6 +59,19 @@ const inicioMesMexico = () => {
 	return fecha.toISOString().split("T")[0];
 };
 
+
+// En Chrome el calendario de un campo de fecha sólo se abría picando la
+// flechita del extremo: picar el ícono o el texto no hacía nada y parecía que
+// el filtro no servía. Ahora se abre al picar en cualquier parte del recuadro.
+const abrirCalendarioFecha = (event) => {
+	const campo = event.currentTarget.querySelector('input[type="date"]');
+	if (!campo || campo.disabled) return;
+	try {
+		campo.showPicker?.();
+	} catch {
+		campo.focus();
+	}
+};
 
 const ReporteVentas = () => {
 	const [fechaInicial, setFechaInicial] = useFechaPersistente("reporte-ventas:inicio", inicioMesMexico());
@@ -94,25 +107,22 @@ const ReporteVentas = () => {
 	const { user } = useAuth();
 	const queryClient = useQueryClient();
 
-	// Recepción cuadra su turno con este reporte: ve el día en curso y no puede
-	// moverse de ahí. El rango sale de una sola regla para que las consultas, la
+	const desde = fechaInicial;
+	const hasta = fechaFinal;
+	// Sólo Director - Radiólogo y Administración ven el corte de cualquiera; los
+	// demás ven lo que registraron ellos en su sucursal, con las fechas que
+	// quieran. La regla vive en permisos-rol para que la consulta, la
 	// impresión y el archivo exportado no se puedan separar.
 	const {
-		fechaInicial: desde,
-		fechaFinal: hasta,
-		fijo: rangoFijo,
-	} = resolverRangoReporteVentas({
-		rol: empleadoData?.rol,
-		fechaInicial,
-		fechaFinal,
-		hoy: hoyMexico(),
-	});
-	// Y ve sólo lo que registró ella: el turno de la mañana y el de la tarde
-	// entregan cada uno su corte.
-	const { vendedor: vendedorReporte, fijo: vendedorFijo } = resolverVendedorReporteVentas({
+		vendedor: vendedorReporte,
+		sucursal: sucursalReporte,
+		fijo: alcanceFijo,
+	} = resolverAlcanceReporte({
 		rol: empleadoData?.rol,
 		idEmpleado: empleadoData?.id_empleado,
+		idSucursal: empleadoData?.id_sucursal,
 		vendedorSeleccionado,
+		sucursalSeleccionada,
 	});
 
 	const {
@@ -164,7 +174,7 @@ const ReporteVentas = () => {
 	const ventasFiltradas = useMemo(
 		() =>
 			filtrarVentasReporte(ventas, {
-				sucursal: sucursalSeleccionada,
+				sucursal: sucursalReporte,
 				vendedor: vendedorReporte,
 				formaPago: formaPagoSeleccionada,
 				area: areaSeleccionada,
@@ -177,7 +187,7 @@ const ReporteVentas = () => {
 			}),
 		[
 			ventas,
-			sucursalSeleccionada,
+			sucursalReporte,
 			vendedorReporte,
 			formaPagoSeleccionada,
 			areaSeleccionada,
@@ -217,7 +227,7 @@ const ReporteVentas = () => {
 	const canceladasFiltradas = useMemo(
 		() =>
 			filtrarVentasReporte(ventasCanceladas, {
-				sucursal: sucursalSeleccionada,
+				sucursal: sucursalReporte,
 				vendedor: vendedorReporte,
 				formaPago: formaPagoSeleccionada,
 				area: areaSeleccionada,
@@ -230,7 +240,7 @@ const ReporteVentas = () => {
 			}),
 		[
 			ventasCanceladas,
-			sucursalSeleccionada,
+			sucursalReporte,
 			vendedorReporte,
 			formaPagoSeleccionada,
 			areaSeleccionada,
@@ -322,7 +332,7 @@ const ReporteVentas = () => {
 				filas: filasVentas(ventasEnOrden),
 				metricas,
 				filtros: {
-					Sucursal: nombreDe(sucursales, sucursalSeleccionada, "id_sucursal", "nombre"),
+					Sucursal: nombreDe(sucursales, sucursalReporte, "id_sucursal", "nombre"),
 					Cliente: nombreDe(clientes, empresaSeleccionada, "id_cliente", "nombre"),
 					Doctor: nombreDoctorVenta({ id_doctor: doctorSeleccionado }) === "-" ? "" : nombreDoctorVenta({ id_doctor: doctorSeleccionado }),
 					Empresa: empresaFacturaSeleccionada,
@@ -817,19 +827,17 @@ const ReporteVentas = () => {
 
 					<div className="rv-filters">
 						<div className="rv-filter-title">Filtros de reporte</div>
-						{/* Con el rango fijo los campos de fecha quedan apagados: se dice
-						    por qué, para que no se lea como que la pantalla falla. */}
-						{rangoFijo && (
+						{/* Con vendedor y sucursal fijos esos dos filtros quedan apagados:
+						    se dice por qué, para que no se lea como que la pantalla falla. */}
+						{alcanceFijo && (
 							<p className="rv-filter-aviso">
-								{vendedorFijo
-									? "Este reporte muestra sólo tus ventas de hoy."
-									: "Este reporte muestra sólo los movimientos de hoy."}
+								Este reporte muestra sólo tus ventas en tu sucursal.
 							</p>
 						)}
 						<div className="rv-filter-row">
 							<div className="rv-filter-group">
 								<label htmlFor="rv-fecha-inicial">Fecha inicial</label>
-								<div className="rv-input-mock">
+								<div className="rv-input-mock" onClick={abrirCalendarioFecha}>
 									<img src={calendarioIcono} alt="" className="rv-cal-icon" />
 									<input
 										id="rv-fecha-inicial"
@@ -837,13 +845,12 @@ const ReporteVentas = () => {
 										value={desde}
 										onChange={(e) => setFechaInicial(e.target.value)}
 										className="rv-date-input"
-										disabled={rangoFijo}
 									/>
 								</div>
 							</div>
 							<div className="rv-filter-group">
 								<label htmlFor="rv-fecha-final">Fecha final</label>
-								<div className="rv-input-mock">
+								<div className="rv-input-mock" onClick={abrirCalendarioFecha}>
 									<img src={calendarioIcono} alt="" className="rv-cal-icon" />
 									<input
 										id="rv-fecha-final"
@@ -851,7 +858,6 @@ const ReporteVentas = () => {
 										value={hasta}
 										onChange={(e) => setFechaFinal(e.target.value)}
 										className="rv-date-input"
-										disabled={rangoFijo}
 									/>
 								</div>
 							</div>
@@ -860,19 +866,28 @@ const ReporteVentas = () => {
 								<label htmlFor="rv-sucursal">Sucursal</label>
 								<select
 									id="rv-sucursal"
-									value={sucursalSeleccionada}
+									value={sucursalReporte}
 									onChange={(e) => setSucursalSeleccionada(e.target.value)}
-									className="rv-select">
-									<option value="">Todas</option>
-									{sucursales.map((sucursal) => (
-										<option key={sucursal.id_sucursal} value={sucursal.id_sucursal}>
-											{sucursal.nombre}
+									className="rv-select"
+									disabled={alcanceFijo}>
+									{alcanceFijo ? (
+										<option value={sucursalReporte}>
+											{sucursales.find((sucursal) => String(sucursal.id_sucursal) === String(sucursalReporte))?.nombre || "Mi sucursal"}
 										</option>
-									))}
-									{ventasSinSucursal > 0 && (
-										<option value={SIN_SUCURSAL_REPORTE}>
-											Sin sucursal ({ventasSinSucursal})
-										</option>
+									) : (
+										<>
+											<option value="">Todas</option>
+											{sucursales.map((sucursal) => (
+												<option key={sucursal.id_sucursal} value={sucursal.id_sucursal}>
+													{sucursal.nombre}
+												</option>
+											))}
+											{ventasSinSucursal > 0 && (
+												<option value={SIN_SUCURSAL_REPORTE}>
+													Sin sucursal ({ventasSinSucursal})
+												</option>
+											)}
+										</>
 									)}
 								</select>
 							</div>
@@ -883,8 +898,8 @@ const ReporteVentas = () => {
 									value={vendedorReporte}
 									onChange={(e) => setVendedorSeleccionado(e.target.value)}
 									className="rv-select"
-									disabled={vendedorFijo}>
-									{vendedorFijo ? (
+									disabled={alcanceFijo}>
+									{alcanceFijo ? (
 										<option value={vendedorReporte}>
 											{empleadoData?.nombre || "Mis ventas"}
 										</option>

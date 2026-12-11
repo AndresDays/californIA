@@ -26,55 +26,54 @@ export const filtrarVentasSoloLaboratorio = (ventas = [], rol = "") => {
 export const filtrarEstudiosSoloLaboratorio = (estudios = [], rol = "") =>
 	esRolSoloLaboratorio(rol) ? estudios.filter(esEstudioLaboratorio) : estudios;
 
-// Recepción consulta el reporte de ventas para cuadrar su turno, no para
-// revisar el histórico: ve el movimiento del día y nada más. El rango se
-// resuelve aquí -y no en la pantalla- porque de él dependen las consultas, la
-// impresión y el nombre del archivo exportado, y bastaba olvidar uno para que
-// se colara un periodo entero.
-// Técnico - Recepción entra al reporte sólo por su lado de recepción, así que
-// hereda la misma restricción.
-const ROLES_REPORTE_SOLO_HOY = [
-	"recepcionista",
-	"recepcion",
-	"recepción",
-	"tecnico_recepcion",
-	"tecnico - recepcion",
-	"tecnico recepcion",
-];
+// Quién ve el corte de cualquiera: Director - Radiólogo y Administración (y
+// Desarrollo, que da soporte). Los demás -recepción, técnicos, químicos- ven
+// sólo lo que registraron ellos y en su sucursal: el turno de la mañana y el
+// de la tarde entregan cada uno su corte, y una sucursal no revisa la caja de
+// otra. Las fechas sí las eligen: pueden consultar su propio histórico.
+//
+// El alcance se resuelve aquí -y no en cada pantalla- porque de él dependen
+// las consultas, la impresión y el archivo exportado, y bastaba olvidar uno
+// para que se colara el corte de otra persona.
+const ROLES_VEN_CORTES_DE_TODOS = new Set([
+	"admin",
+	"administrador",
+	"radiologo",
+	"radiologo_director",
+	"desarrollador",
+]);
 
-export const esRolReporteSoloHoy = (rol = "") =>
-	ROLES_REPORTE_SOLO_HOY.includes(
-		String(rol || "")
-			.normalize("NFD")
-			.replace(/[\u0300-\u036f]/g, "")
-			.trim()
-			.toLowerCase(),
-	);
+const normalizarRol = (rol = "") =>
+	String(rol || "")
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.trim()
+		.toLowerCase()
+		.replace(/\s*-\s*/g, "_")
+		.replace(/\s+/g, "_");
 
-export const resolverRangoReporteVentas = ({
-	rol = "",
-	fechaInicial = "",
-	fechaFinal = "",
-	hoy = "",
-} = {}) => {
-	if (esRolReporteSoloHoy(rol) && hoy) {
-		return { fechaInicial: hoy, fechaFinal: hoy, fijo: true };
-	}
-	return { fechaInicial, fechaFinal, fijo: false };
-};
+export const puedeVerCortesDeTodos = (rol = "") => ROLES_VEN_CORTES_DE_TODOS.has(normalizarRol(rol));
 
-// Recepción cuadra su turno, no el del compañero: en el mismo día pueden pasar
-// dos recepcionistas (mañana y tarde) y cada una entrega su propio corte. Por
-// eso el reporte se queda con las ventas que registró quien tiene la sesión.
-// Sin empleado identificado no se fija nada, para no dejar el reporte en blanco
-// mientras carga la sesión.
-export const resolverVendedorReporteVentas = ({
+// Mientras carga la sesión no se sabe quién es: en vez de mostrar todo un
+// momento, el filtro no casa con nadie y el reporte sale vacío.
+export const SIN_EMPLEADO_IDENTIFICADO = "__sin_empleado__";
+
+// Vendedor y sucursal con los que se consulta el reporte. `fijo` dice que el
+// usuario no los puede cambiar: los selects van apagados con su nombre.
+export const resolverAlcanceReporte = ({
 	rol = "",
 	idEmpleado = "",
+	idSucursal = "",
 	vendedorSeleccionado = "",
+	sucursalSeleccionada = "",
 } = {}) => {
-	if (esRolReporteSoloHoy(rol) && idEmpleado) {
-		return { vendedor: String(idEmpleado), fijo: true };
+	if (puedeVerCortesDeTodos(rol)) {
+		return { vendedor: vendedorSeleccionado, sucursal: sucursalSeleccionada, fijo: false };
 	}
-	return { vendedor: vendedorSeleccionado, fijo: false };
+	return {
+		vendedor: idEmpleado ? String(idEmpleado) : SIN_EMPLEADO_IDENTIFICADO,
+		// Sin sucursal asignada basta el vendedor: sólo ve lo que registró.
+		sucursal: idSucursal ? String(idSucursal) : "",
+		fijo: true,
+	};
 };
