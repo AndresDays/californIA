@@ -72,18 +72,19 @@ describe("consultarEmpleadoConSucursal", () => {
 		};
 	};
 
-	// La ficha tenía la sucursal asignada pero el nombre en texto vacío: la
-	// venta se guardaba sin sucursal y no salía en el reporte de quien la hizo.
-	test("usa la sucursal asignada aunque el nombre en texto esté vacío", async () => {
+	// La tabla de empleados no tiene id_sucursal: pedirlo hacía fallar la
+	// consulta y la venta se guardaba sin vendedor ni sucursal.
+	test("pide sólo columnas que existen y resuelve la sucursal por su nombre", async () => {
 		const supabase = crearSupabase(
-			{ id_empleado: 7, nombre: "Ana Ruiz", id_sucursal: 2, sucursal: "" },
+			{ id_empleado: 7, nombre: "Ana Ruiz", sucursal: "Ixtapa" },
 			[{ id_sucursal: 1, nombre: "VALLARTA" }, { id_sucursal: 2, nombre: "IXTAPA" }],
 		);
 
 		const { empleado, sucursalEmpleado } = await consultarEmpleadoConSucursal(supabase, "auth-ana");
 
 		expect(empleado.id_empleado).toBe(7);
-		expect(sucursalEmpleado.id_sucursal).toBe(2);
-		expect(supabase.consultas).toContainEqual(["empleados", expect.stringContaining("id_sucursal")]);
+		expect(sucursalEmpleado).toEqual({ id_sucursal: 2, sucursal: "IXTAPA" });
+		const [, columnas] = supabase.consultas.find(([tabla]) => tabla === "empleados");
+		expect(columnas.split(",").map((c) => c.trim())).toEqual(["id_empleado", "nombre", "rol", "auth_uuid", "sucursal"]);
 	});
 });

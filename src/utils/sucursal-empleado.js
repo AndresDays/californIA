@@ -32,16 +32,18 @@ export const agregarSucursalEmpleadoPayload = (payload, sucursalEmpleado) => ({
 	sucursal: sucursalEmpleado?.sucursal || "",
 });
 
-// El empleado que registra una venta y la sucursal en la que queda. Se pide su
-// id_sucursal -la sucursal asignada- y no sólo el nombre en texto: con el
-// puro nombre, una ficha con el texto vacío o escrito distinto al catálogo
-// guardaba la venta sin sucursal, y no aparecía en el reporte de quien la
-// registró.
+// El empleado que registra una venta y la sucursal en la que queda. La tabla
+// de empleados guarda la sucursal como texto (no tiene id_sucursal): el id se
+// resuelve contra el catálogo de sucursales. Pedir una columna que no existe
+// hacía fallar la consulta entera, y la venta se guardaba sin vendedor ni
+// sucursal.
+export const COLUMNAS_EMPLEADO_VENTA = "id_empleado, nombre, rol, auth_uuid, sucursal";
+
 export const consultarEmpleadoConSucursal = async (supabase, authId) => {
 	const [{ data: empleado }, { data: sucursales }] = await Promise.all([
 		supabase
 			.from("empleados")
-			.select("id_empleado, nombre, rol, auth_uuid, id_sucursal, sucursal")
+			.select(COLUMNAS_EMPLEADO_VENTA)
 			.eq("auth_uuid", authId)
 			.single(),
 		supabase.from("sucursales").select("id_sucursal, nombre"),
