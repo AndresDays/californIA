@@ -272,6 +272,14 @@ const CierreCaja = () => {
 		}
 	};
 
+	// Con el corte fijo en su sucursal también cuentan sus movimientos que se
+	// guardaron sin sucursal: son suyos, y dejarlos fuera descuadraba su caja.
+	const filtrarSucursalCorte = (query) => {
+		if (!sucursalCorte) return query;
+		if (alcanceFijo) return query.or(`id_sucursal.eq.${sucursalCorte},id_sucursal.is.null`);
+		return query.eq("id_sucursal", sucursalCorte);
+	};
+
 	const sumarPorForma = (movs, forma) =>
 		normalizarMontoCajaPorForma(
 			movs
@@ -288,7 +296,7 @@ const CierreCaja = () => {
 				.select("*")
 				.gte("created_at", inicio)
 				.lt("created_at", fin);
-			if (sucursalCorte) query = query.eq("id_sucursal", sucursalCorte);
+			query = filtrarSucursalCorte(query);
 			if (usuarioCorte) query = query.eq("actor_auth_uuid", usuarioCorte);
 
 			const { data, error } = await query;
@@ -338,7 +346,7 @@ const CierreCaja = () => {
 			.select("total, pago_recibido, forma_pago, estado, id_sucursal, id_empleado")
 			.gte("fecha_venta", inicio)
 			.lt("fecha_venta", fin);
-		if (sucursalCorte) query = query.eq("id_sucursal", sucursalCorte);
+		query = filtrarSucursalCorte(query);
 		const { data, error } = await query;
 		if (error) throw error;
 		const vs = filtrarVentasCortePorRecepcionista(

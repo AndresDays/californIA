@@ -30,6 +30,7 @@ jest.mock('../../lib/supabase-client', () => {
       eq:          jest.fn().mockReturnThis(),
       gte:         jest.fn().mockReturnThis(),
       lt:          jest.fn().mockReturnThis(),
+      or:          jest.fn().mockReturnThis(),
       lte:         jest.fn(() => Promise.resolve({ data: [], error: null })),
       order:       jest.fn(() => Promise.resolve({ data: [], error: null })),
       single:      jest.fn(() => Promise.resolve({ data: null, error: null })),
@@ -176,7 +177,8 @@ describe('CierreCaja — fuera de dirección y administración', () => {
       .filter(([tabla]) => tabla === 'movimientos_pago_venta');
     expect(consultas.length).toBeGreaterThan(0);
     const [, cadena] = consultas.at(-1);
-    expect(cadena.eq).toHaveBeenCalledWith('id_sucursal', '2');
+    // Sus movimientos guardados sin sucursal también son suyos.
+    expect(cadena.or).toHaveBeenCalledWith('id_sucursal.eq.2,id_sucursal.is.null');
     expect(cadena.eq).toHaveBeenCalledWith('actor_auth_uuid', 'auth-ana');
   });
 

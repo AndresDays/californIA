@@ -124,7 +124,7 @@ import {
 } from "../../utils/solicitud-auditoria";
 import {
 	agregarSucursalEmpleadoPayload,
-	resolverSucursalEmpleado,
+	consultarEmpleadoConSucursal,
 } from "../../utils/sucursal-empleado";
 import { crearNotificaciones } from "../../utils/notificaciones";
 import { obtenerResumenPagoNuevoPaciente } from "../../utils/nuevo-paciente-resumen";
@@ -836,18 +836,7 @@ const NuevoPaciente = () => {
 				}
 			}
 
-			const { data: empleado } = await supabase
-				.from("empleados")
-				.select("id_empleado, nombre, rol, auth_uuid, sucursal")
-				.eq("auth_uuid", user.id)
-				.single();
-			const { data: sucursalesCatalogo } = await supabase
-				.from("sucursales")
-				.select("id_sucursal, nombre");
-			const sucursalEmpleado = resolverSucursalEmpleado(
-				empleado,
-				sucursalesCatalogo || [],
-			);
+			const { empleado, sucursalEmpleado } = await consultarEmpleadoConSucursal(supabase, user.id);
 
 			// Una visita puede tocar las dos empresas: cada serie se guarda como su
 			// propia venta, con su folio, su cobro y su ticket, y todas quedan

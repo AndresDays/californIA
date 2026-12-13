@@ -31,3 +31,20 @@ export const agregarSucursalEmpleadoPayload = (payload, sucursalEmpleado) => ({
 	id_sucursal: sucursalEmpleado?.id_sucursal || null,
 	sucursal: sucursalEmpleado?.sucursal || "",
 });
+
+// El empleado que registra una venta y la sucursal en la que queda. Se pide su
+// id_sucursal -la sucursal asignada- y no sólo el nombre en texto: con el
+// puro nombre, una ficha con el texto vacío o escrito distinto al catálogo
+// guardaba la venta sin sucursal, y no aparecía en el reporte de quien la
+// registró.
+export const consultarEmpleadoConSucursal = async (supabase, authId) => {
+	const [{ data: empleado }, { data: sucursales }] = await Promise.all([
+		supabase
+			.from("empleados")
+			.select("id_empleado, nombre, rol, auth_uuid, id_sucursal, sucursal")
+			.eq("auth_uuid", authId)
+			.single(),
+		supabase.from("sucursales").select("id_sucursal, nombre"),
+	]);
+	return { empleado, sucursalEmpleado: resolverSucursalEmpleado(empleado, sucursales || []) };
+};
