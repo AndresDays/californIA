@@ -50,6 +50,18 @@ const mockVentasDelDia = [
 		total: 1000,
 		estudios_venta: [],
 	},
+	// Una venta suya que se guardó sin sucursal (el registro tomaba la
+	// sucursal del nombre escrito en la ficha del empleado) sigue siendo suya.
+	{
+		id_venta: 4,
+		folio: "FOLIO-SIN-SUCURSAL",
+		fecha_venta: new Date().toISOString(),
+		id_empleado: 7,
+		id_sucursal: null,
+		empleados: { nombre: "Ana Ruiz" },
+		total: 300,
+		estudios_venta: [],
+	},
 	// La misma recepcionista cubrió un rato en otra sucursal: ese corte es de
 	// aquella sucursal.
 	{
@@ -133,6 +145,7 @@ describe("Reporte de ventas fuera de dirección y administración", () => {
 		await renderReporte();
 
 		expect(screen.getAllByText("FOLIO-TARDE").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("FOLIO-SIN-SUCURSAL").length).toBeGreaterThan(0);
 		expect(screen.queryByText("FOLIO-MANANA")).not.toBeInTheDocument();
 		expect(screen.queryByText("FOLIO-OTRA-SUCURSAL")).not.toBeInTheDocument();
 	});

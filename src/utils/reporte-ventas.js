@@ -314,9 +314,13 @@ export const filtrarVentasReporte = (ventas = [], filtros = {}) => {
 		) {
 			return false;
 		}
+		// `incluirSinSucursal`: a quien sólo ve lo suyo, una venta suya que se
+		// guardó sin sucursal le sigue contando. Lo que excluye es que la venta
+		// diga otra sucursal, no que no diga ninguna.
 		if (
 			filtros.sucursal &&
 			filtros.sucursal !== SIN_SUCURSAL_REPORTE &&
+			!(filtros.incluirSinSucursal && !obtenerIdSucursalVenta(venta)) &&
 			String(obtenerIdSucursalVenta(venta)) !== String(filtros.sucursal)
 		) {
 			return false;

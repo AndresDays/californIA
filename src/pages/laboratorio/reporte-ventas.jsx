@@ -175,6 +175,7 @@ const ReporteVentas = () => {
 		() =>
 			filtrarVentasReporte(ventas, {
 				sucursal: sucursalReporte,
+				incluirSinSucursal: alcanceFijo,
 				vendedor: vendedorReporte,
 				formaPago: formaPagoSeleccionada,
 				area: areaSeleccionada,
@@ -188,6 +189,7 @@ const ReporteVentas = () => {
 		[
 			ventas,
 			sucursalReporte,
+			alcanceFijo,
 			vendedorReporte,
 			formaPagoSeleccionada,
 			areaSeleccionada,
@@ -228,6 +230,7 @@ const ReporteVentas = () => {
 		() =>
 			filtrarVentasReporte(ventasCanceladas, {
 				sucursal: sucursalReporte,
+				incluirSinSucursal: alcanceFijo,
 				vendedor: vendedorReporte,
 				formaPago: formaPagoSeleccionada,
 				area: areaSeleccionada,
@@ -241,6 +244,7 @@ const ReporteVentas = () => {
 		[
 			ventasCanceladas,
 			sucursalReporte,
+			alcanceFijo,
 			vendedorReporte,
 			formaPagoSeleccionada,
 			areaSeleccionada,
