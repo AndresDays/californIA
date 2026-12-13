@@ -45,9 +45,24 @@ describe('session store', () => {
 		expect(supabase.from).toHaveBeenNthCalledWith(1, 'empleados');
 		expect(supabase.from).toHaveBeenNthCalledWith(2, 'clientes_accesos');
 		expect(supabase.from.mock.results[0].value.select).toHaveBeenCalledWith(
-			'nombre, rol, id_doctor, sucursal',
+			'id_empleado, nombre, rol, auth_uuid, id_doctor, sucursal',
 		);
 		expect(supabase.from).toHaveBeenNthCalledWith(3, 'doctores');
+	});
+
+	// El reporte de ventas reconoce a la recepcionista por su id_empleado: sin
+	// él no le mostraba ninguna venta.
+	test('el perfil trae el id del empleado y la sucursal resuelta', async () => {
+		useSessionStore.setState({ user: { id: 'auth-ana' } });
+		supabase.from
+			.mockReturnValueOnce(query({ id_empleado: 7, nombre: 'Ana Ruiz', rol: 'recepcionista', auth_uuid: 'auth-ana', sucursal: 'Ixtapa' }))
+			.mockReturnValueOnce({
+				select: jest.fn().mockResolvedValue({ data: [{ id_sucursal: 2, nombre: 'IXTAPA' }], error: null }),
+			});
+
+		const perfil = await useSessionStore.getState().fetchEmpleadoActual('auth-ana');
+
+		expect(perfil).toMatchObject({ id_empleado: 7, auth_uuid: 'auth-ana', id_sucursal: 2 });
 	});
 
 	test('mantiene la ruta protegida en espera mientras restaura el perfil de una sesión', () => {
