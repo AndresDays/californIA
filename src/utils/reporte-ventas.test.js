@@ -66,6 +66,18 @@ describe("reporte ventas helpers", () => {
 		expect(filtrarVentasReporte(ventas, { estudio: "rx" })).toEqual([ventas[0]]);
 	});
 
+	// A quien sólo ve lo suyo, su venta guardada sin sucursal le sigue
+	// contando; la de otra sucursal no.
+	test("con incluirSinSucursal la venta sin sucursal no se excluye", () => {
+		const sinSucursal = { id_venta: 9, id_empleado: 7, total: 100 };
+		const otraSucursal = { id_venta: 10, id_empleado: 7, id_sucursal: 3, total: 100 };
+		const propia = { id_venta: 11, id_empleado: 7, id_sucursal: 2, total: 100 };
+		const lista = [sinSucursal, otraSucursal, propia];
+
+		expect(filtrarVentasReporte(lista, { sucursal: "2", incluirSinSucursal: true })).toEqual([sinSucursal, propia]);
+		expect(filtrarVentasReporte(lista, { sucursal: "2" })).toEqual([propia]);
+	});
+
 	test("permite filtrar ventas que no tienen sucursal ligada", () => {
 		const ventaSinSucursal = {
 			...ventas[0],
