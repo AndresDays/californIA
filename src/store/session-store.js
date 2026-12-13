@@ -113,14 +113,17 @@ export const useSessionStore = create((set, get) => ({
     try {
       let { data, error } = await supabase
         .from('empleados')
-        .select('nombre, rol, id_doctor, sucursal')
+        // id_empleado y auth_uuid hacen falta para saber de quién es cada
+        // venta: sin ellos el reporte de ventas no reconocía a la
+        // recepcionista y no le mostraba ninguna.
+        .select('id_empleado, nombre, rol, auth_uuid, id_doctor, sucursal')
         .eq('auth_uuid', authId)
         .maybeSingle();
 
       if (esColumnaInexistente(error, 'id_doctor')) {
         const respuestaBase = await supabase
           .from('empleados')
-          .select('nombre, rol, sucursal')
+          .select('id_empleado, nombre, rol, auth_uuid, sucursal')
           .eq('auth_uuid', authId)
           .maybeSingle();
         data = respuestaBase.data;
