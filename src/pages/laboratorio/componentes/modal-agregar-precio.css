@@ -295,3 +295,14 @@
     grid-template-columns: 1fr;
   }
 }
+/* De qué catálogo viene cada resultado: laboratorio, la modalidad de imagen o paquete. */
+.search-result-origen-precio {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--azul-palido);
+  color: var(--texto-azul);
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
+}
