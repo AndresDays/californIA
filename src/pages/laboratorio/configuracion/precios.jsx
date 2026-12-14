@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import editarIconoV2 from "../../../assets/editarIconoV2.png";
 import eliminarIconoV2 from "../../../assets/eliminarIconoV2.png";
 import PageLayout from "../../../components/page-layout.jsx";
@@ -7,17 +7,26 @@ import { supabase } from "../../../lib/supabase-client";
 import { useBusquedaPersistente } from "../../../hooks/use-busqueda-persistente";
 import { exportarExcel, exportarPDF } from "../../../utils/exportar-tabla";
 import ModalAgregarPrecio from "../componentes/modal-agregar-precio";
+import {
+	TIPOS_ESTUDIO_PRECIO,
+	filtrarPreciosCatalogo,
+	normalizarClavePrecio,
+	tipoEstudioDePrecio,
+} from "../../../utils/precios-tipo-estudio";
 import "./precios.css";
 
 const Precios = () => {
 	const { empleadoData, formatRol, getPrimerNombre } = useEmpleadoActual();
 
 	const [empresaFiltro, setEmpresaFiltro] = useState("");
+	const [tipoFiltro, setTipoFiltro] = useState("");
 	const [buscarPrecio, setBuscarPrecio] = useBusquedaPersistente("precios:termino");
-	const [precios, setPrecios] = useState([]);
+	const [todosPrecios, setTodosPrecios] = useState([]);
+	const [catalogos, setCatalogos] = useState({});
+	const [clientesCatalogo, setClientesCatalogo] = useState([]);
+	const [cargando, setCargando] = useState(true);
 	const [registrosPorPagina, setRegistrosPorPagina] = useState(100);
 	const [paginaActual, setPaginaActual] = useState(1);
-	const [totalPrecios, setTotalPrecios] = useState(0);
 	const [seleccionados, setSeleccionados] = useState([]);
 	const [modalAbierto, setModalAbierto] = useState(false);
 	const [precioEditar, setPrecioEditar] = useState(null);
@@ -26,29 +35,99 @@ const Precios = () => {
 	const [empresaDestino, setEmpresaDestino] = useState("");
 	const [duplicando, setDuplicando] = useState(false);
 
-	useEffect(() => {
-		cargarPrecios();
-	}, [paginaActual, registrosPorPagina, buscarPrecio, empresaFiltro]);
-
-	const cargarPrecios = async () => {
+	// Se traen todos los precios y se filtran aquí: el tipo de estudio no está
+	// en la tabla de precios, sale de cruzar la clave con los catálogos, así que
+	// no se puede pedir ya filtrado a la base. Supabase entrega de mil en mil.
+	const cargarPrecios = useCallback(async () => {
+		setCargando(true);
 		try {
-			let query = supabase.from("precios_estudios").select("*", { count: "exact" });
-			if (buscarPrecio.trim())
-				query = query.or(
-					`clave.ilike.%${buscarPrecio}%,descripcion.ilike.%${buscarPrecio}%,cliente.ilike.%${buscarPrecio}%`,
-				);
-			if (empresaFiltro) query = query.eq("cliente", empresaFiltro);
-			const desde = (paginaActual - 1) * registrosPorPagina;
-			const { data, error, count } = await query
-				.range(desde, desde + registrosPorPagina - 1)
-				.order("id", { ascending: true });
-			if (error) throw error;
-			setTotalPrecios(count || 0);
-			setPrecios(data || []);
+			const lote = 1000;
+			let desde = 0;
+			let todos = [];
+			for (;;) {
+				const { data, error } = await supabase
+					.from("precios_estudios")
+					.select("*")
+					.order("id", { ascending: true })
+					.range(desde, desde + lote - 1);
+				if (error) throw error;
+				todos = todos.concat(data || []);
+				if (!data || data.length < lote) break;
+				desde += lote;
+			}
+			setTodosPrecios(todos);
 		} catch (error) {
 			console.error("Error al cargar precios:", error);
+		} finally {
+			setCargando(false);
 		}
-	};
+	}, []);
+
+	const cargarCatalogos = useCallback(async () => {
+		const [imagen, laboratorio, paquetes, clientes] = await Promise.all([
+			supabase.from("estudios_imagen_catalogo").select("clave, modalidad"),
+			supabase.from("estudios_lab_catalogo").select("clave"),
+			supabase.from("paquetes").select("clave"),
+			supabase.from("clientes").select("nombre"),
+		]);
+		setCatalogos({
+			imagen: new Map(
+				(imagen.data || []).map((estudio) => [normalizarClavePrecio(estudio.clave), estudio.modalidad]),
+			),
+			laboratorio: new Set((laboratorio.data || []).map((estudio) => normalizarClavePrecio(estudio.clave))),
+			paquetes: new Set((paquetes.data || []).map((paquete) => normalizarClavePrecio(paquete.clave))),
+		});
+		setClientesCatalogo((clientes.data || []).map((cliente) => cliente.nombre).filter(Boolean));
+	}, []);
+
+	useEffect(() => {
+		cargarPrecios();
+		cargarCatalogos();
+	}, [cargarPrecios, cargarCatalogos]);
+
+	const preciosClasificados = useMemo(
+		() => todosPrecios.map((precio) => ({ ...precio, tipoEstudio: tipoEstudioDePrecio(precio, catalogos) })),
+		[todosPrecios, catalogos],
+	);
+
+	// Los convenios son los que tienen precios: la lista escrita a mano se
+	// quedaba sin IMSS ni MEDISIM, que son justo los que tienen precios de
+	// imagen.
+	const convenios = useMemo(
+		() =>
+			[...new Set(todosPrecios.map((precio) => precio.cliente).filter(Boolean))].sort((uno, otro) =>
+				uno.localeCompare(otro, "es"),
+			),
+		[todosPrecios],
+	);
+	const conveniosDestino = useMemo(
+		() => [...new Set([...convenios, ...clientesCatalogo])].sort((uno, otro) => uno.localeCompare(otro, "es")),
+		[convenios, clientesCatalogo],
+	);
+
+	// Cuántos precios hay de cada tipo en el convenio elegido, para el filtro.
+	const conteoPorTipo = useMemo(() => {
+		const conteo = new Map();
+		preciosClasificados
+			.filter((precio) => !empresaFiltro || precio.cliente === empresaFiltro)
+			.forEach((precio) => conteo.set(precio.tipoEstudio, (conteo.get(precio.tipoEstudio) || 0) + 1));
+		return conteo;
+	}, [preciosClasificados, empresaFiltro]);
+
+	const preciosFiltrados = useMemo(
+		() =>
+			filtrarPreciosCatalogo(preciosClasificados, {
+				convenio: empresaFiltro,
+				tipoEstudio: tipoFiltro,
+				busqueda: buscarPrecio,
+			}),
+		[preciosClasificados, empresaFiltro, tipoFiltro, buscarPrecio],
+	);
+	const totalPrecios = preciosFiltrados.length;
+	const precios = preciosFiltrados.slice(
+		(paginaActual - 1) * registrosPorPagina,
+		paginaActual * registrosPorPagina,
+	);
 
 	const handleGuardarPrecio = async (precioData, isEditMode) => {
 		try {
@@ -107,7 +186,7 @@ const Precios = () => {
 			seleccionados.length === precios.length ? [] : precios.map((p) => p.id),
 		);
 
-	const precioInicio = (paginaActual - 1) * registrosPorPagina + 1;
+	const precioInicio = totalPrecios ? (paginaActual - 1) * registrosPorPagina + 1 : 0;
 	const precioFin = Math.min(paginaActual * registrosPorPagina, totalPrecios);
 	const totalPaginas = Math.ceil(totalPrecios / registrosPorPagina);
 	const getPaginasVisibles = () => {
@@ -121,31 +200,18 @@ const Precios = () => {
 		return paginas;
 	};
 
-	const fetchTodosLosPrecios = async () => {
-		let query = supabase.from("precios_estudios").select("*");
-		if (buscarPrecio.trim())
-			query = query.or(
-				`clave.ilike.%${buscarPrecio}%,descripcion.ilike.%${buscarPrecio}%,cliente.ilike.%${buscarPrecio}%`,
-			);
-		if (empresaFiltro) query = query.eq("cliente", empresaFiltro);
-		const { data, error } = await query.order("id", { ascending: true });
-		if (error) throw error;
-		return data || [];
-	};
-
 	const handleExportarExcel = async () => {
 		try {
-			const todos = await fetchTodosLosPrecios();
-			const columnas = ["Tipo", "Clave", "Descripción", "Empresa", "Precio", "Fecha"];
-			const filas = todos.map((p) => [
-				p.tipo || "Estudio",
+			const columnas = ["Tipo de estudio", "Clave", "Descripción", "Convenio", "Precio", "Fecha"];
+			const filas = preciosFiltrados.map((p) => [
+				p.tipoEstudio,
 				p.clave || "",
 				p.descripcion || "",
 				p.cliente || "",
 				`$${p.precio}`,
 				p.fecha ? new Date(p.fecha).toLocaleDateString("es-MX") : "",
 			]);
-			const sufijo = empresaFiltro ? `_${empresaFiltro}` : "";
+			const sufijo = [empresaFiltro, tipoFiltro].filter(Boolean).map((parte) => `_${parte}`).join("");
 			exportarExcel(columnas, filas, `precios${sufijo}`);
 		} catch (err) {
 			console.error("Error al exportar Excel:", err);
@@ -154,25 +220,22 @@ const Precios = () => {
 
 	const handleExportarPDF = async () => {
 		try {
-			const todos = await fetchTodosLosPrecios();
-			const columnas = ["Tipo", "Clave", "Descripción", "Empresa", "Precio", "Fecha"];
-			const filas = todos.map((p) => [
-				p.tipo || "Estudio",
+			const columnas = ["Tipo de estudio", "Clave", "Descripción", "Convenio", "Precio", "Fecha"];
+			const filas = preciosFiltrados.map((p) => [
+				p.tipoEstudio,
 				p.clave || "",
 				p.descripcion || "",
 				p.cliente || "",
 				`$${p.precio}`,
 				p.fecha ? new Date(p.fecha).toLocaleDateString("es-MX") : "",
 			]);
-			const titulo = empresaFiltro ? `Lista de Precios — ${empresaFiltro}` : "Lista de Precios";
-			const sufijo = empresaFiltro ? `_${empresaFiltro}` : "";
+			const titulo = ["Lista de Precios", empresaFiltro, tipoFiltro].filter(Boolean).join(" — ");
+			const sufijo = [empresaFiltro, tipoFiltro].filter(Boolean).map((parte) => `_${parte}`).join("");
 			exportarPDF(titulo, columnas, filas, `precios${sufijo}`);
 		} catch (err) {
 			console.error("Error al exportar PDF:", err);
 		}
 	};
-
-	const EMPRESAS = ["ISSSTE", "NAVAL", "SSA", "Particular", "CENTRO MEDICO ANAMAYA"];
 
 	const handleDuplicarLista = async () => {
 		if (!empresaOrigen || !empresaDestino) return;
@@ -215,22 +278,41 @@ const Precios = () => {
 
 				<div className="admin-precios-content">
 					<div className="controles-superiores-precios">
-						<div className="filtro-empresa-grupo">
-							<label>Filtrar por Empresa</label>
-							<select
-								value={empresaFiltro}
-								onChange={(e) => {
-									setEmpresaFiltro(e.target.value);
-									setPaginaActual(1);
-								}}
-								className="select-empresa-filtro">
-								<option value="">Selecciona una Empresa</option>
-								<option value="ISSSTE">ISSSTE</option>
-								<option value="NAVAL">NAVAL</option>
-								<option value="SSA">SSA</option>
-								<option value="Particular">Particular</option>
-								<option value="CENTRO MEDICO ANAMAYA">CENTRO MEDICO ANAMAYA</option>
-							</select>
+						<div className="filtros-precios">
+							<div className="filtro-empresa-grupo">
+								<label htmlFor="precios-convenio">Convenio</label>
+								<select
+									id="precios-convenio"
+									value={empresaFiltro}
+									onChange={(e) => {
+										setEmpresaFiltro(e.target.value);
+										setPaginaActual(1);
+									}}
+									className="select-empresa-filtro">
+									<option value="">Todos los convenios</option>
+									{convenios.map((convenio) => (
+										<option key={convenio} value={convenio}>{convenio}</option>
+									))}
+								</select>
+							</div>
+							<div className="filtro-empresa-grupo">
+								<label htmlFor="precios-tipo">Tipo de estudio</label>
+								<select
+									id="precios-tipo"
+									value={tipoFiltro}
+									onChange={(e) => {
+										setTipoFiltro(e.target.value);
+										setPaginaActual(1);
+									}}
+									className="select-empresa-filtro">
+									<option value="">Todos los tipos</option>
+									{TIPOS_ESTUDIO_PRECIO.filter((tipo) => conteoPorTipo.get(tipo) || tipo === tipoFiltro).map((tipo) => (
+										<option key={tipo} value={tipo}>
+											{tipo} ({conteoPorTipo.get(tipo) || 0})
+										</option>
+									))}
+								</select>
+							</div>
 						</div>
 						<div className="botones-accion-precios">
 							<button
@@ -304,10 +386,10 @@ const Precios = () => {
 											onChange={toggleTodos}
 										/>
 									</th>
-									<th>Tipo</th>
+									<th>Tipo de estudio</th>
 									<th>Clave</th>
 									<th>Descripcion</th>
-									<th>Empresa</th>
+									<th>Convenio</th>
 									<th>Precio</th>
 									<th>Fecha</th>
 									<th>Acciones</th>
@@ -317,7 +399,7 @@ const Precios = () => {
 								{precios.length === 0 ? (
 									<tr>
 										<td colSpan="8" className="sin-precios">
-											No hay precios para mostrar
+											{cargando ? "Cargando precios…" : "No hay precios para mostrar"}
 										</td>
 									</tr>
 								) : (
@@ -330,7 +412,7 @@ const Precios = () => {
 													onChange={() => toggleSeleccion(precio.id)}
 												/>
 											</td>
-											<td>{precio.tipo || "Estudio"}</td>
+											<td>{precio.tipoEstudio}</td>
 											<td>{precio.clave}</td>
 											<td>{precio.descripcion}</td>
 											<td>{precio.cliente}</td>
@@ -443,14 +525,14 @@ const Precios = () => {
 							<label>Empresa origen</label>
 							<select value={empresaOrigen} onChange={(e) => setEmpresaOrigen(e.target.value)} className="modal-duplicar-select">
 								<option value="">Selecciona empresa origen</option>
-								{EMPRESAS.map((e) => <option key={e} value={e}>{e}</option>)}
+								{convenios.map((e) => <option key={e} value={e}>{e}</option>)}
 							</select>
 						</div>
 						<div className="modal-duplicar-campo">
 							<label>Empresa destino</label>
 							<select value={empresaDestino} onChange={(e) => setEmpresaDestino(e.target.value)} className="modal-duplicar-select">
 								<option value="">Selecciona empresa destino</option>
-								{EMPRESAS.filter((e) => e !== empresaOrigen).map((e) => <option key={e} value={e}>{e}</option>)}
+								{conveniosDestino.filter((e) => e !== empresaOrigen).map((e) => <option key={e} value={e}>{e}</option>)}
 							</select>
 						</div>
 						<div className="modal-duplicar-acciones">
