@@ -50,6 +50,8 @@ const ReporteRadiologia = lazy(() => import('./pages/radiologia/pages/ReporteRad
 const VisorDicom = lazy(() => import('./pages/radiologia/pages/visor-dicom'));
 const VisorPaciente = lazy(() => import('./pages/radiologia/pages/visor-paciente'));
 const SalaEspera = lazy(() => import('./pages/sala-espera'));
+const PantallaRecepcion = lazy(() => import('./pages/pantallas/pantalla-recepcion'));
+const PantallaTecnicos = lazy(() => import('./pages/pantallas/pantalla-tecnicos'));
 const Usuarios = lazy(() => import('./pages/usuarios'));
 const InformeVisitas = lazy(() => import('./pages/visitadora/informe-visitas'));
 const ConcentradoComisiones = lazy(() => import('./pages/visitadora/concentrado-comisiones'));
@@ -87,6 +89,9 @@ function App() {
 							<Route path="/sala-espera" element={<B><SalaEspera /></B>} />
 
 							<Route path="/dashboard" element={<P><Dashboard /></P>} />
+							{/* Tablets de pared: una sola pantalla, sin menú. */}
+							<Route path="/pantalla-recepcion" element={<P><PantallaRecepcion /></P>} />
+							<Route path="/pantalla-tecnicos" element={<P><PantallaTecnicos /></P>} />
 
 							<Route path="/radiologia" element={<P><DashboardRadiologia /></P>} />
 							<Route path="/visor-dicom/:estudioId" element={<P><VisorDicom /></P>} />
