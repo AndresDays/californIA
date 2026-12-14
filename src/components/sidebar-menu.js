@@ -4,6 +4,7 @@ import calendarioIcono from "../assets/calendarioIcono.png";
 import entregaIcono from "../assets/entregaIcono.png";
 import imprimirIcono from "../assets/imprimirIcono.png";
 import inicioIcono from "../assets/inicioIcono.png";
+import notificacionesIcono from "../assets/notificaciones.png";
 import nuevoPacienteIcono from "../assets/nuevoPacienteIcono.png";
 import pacientesIcono from "../assets/pacientesIcono.png";
 import recepcionIcono from "../assets/recepcionIcono.png";
@@ -59,6 +60,29 @@ export const sidebarItems = [
 			{ id: "historial", label: "Historial", icon: subIcon, path: "/historial" },
 			{ id: "turnos", label: "Turnos", icon: subIcon, path: "/turnos" },
 			{ id: "cierre-caja", label: "Cierre Caja", icon: subIcon, path: "/cierre-caja" },
+		],
+	},
+	// Pantallas de pared para las tablets: desde la app instalada (PWA) no hay
+	// barra de direcciones, así que se entra desde aquí.
+	{
+		id: "pantallas",
+		label: "Pantallas",
+		icon: notificacionesIcono,
+		path: "/pantalla-recepcion",
+		hasSubmenu: true,
+		submenu: [
+			{
+				id: "pantalla-recepcion",
+				label: "Resultados listos (recepción)",
+				icon: subIcon,
+				path: "/pantalla-recepcion",
+			},
+			{
+				id: "pantalla-tecnicos",
+				label: "Siguiente estudio (técnicos)",
+				icon: subIcon,
+				path: "/pantalla-tecnicos",
+			},
 		],
 	},
 	{

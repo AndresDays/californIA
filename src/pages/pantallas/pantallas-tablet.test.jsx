@@ -1,4 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
+
+jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn() }));
 import PantallaRecepcion from "./pantalla-recepcion";
 import PantallaTecnicos from "./pantalla-tecnicos";
 

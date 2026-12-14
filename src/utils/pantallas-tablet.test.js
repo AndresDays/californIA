@@ -64,3 +64,33 @@ describe("acceso a las pantallas de tablet", () => {
 		expect(puedeAccederRuta("tecnico_recepcion", "/pantalla-tecnicos")).toBe(true);
 	});
 });
+
+describe("pantalla fija de la tablet", () => {
+	const { guardarPantallaFija, obtenerPantallaFija, olvidarPantallaFija } = jest.requireActual("./pantalla-fija");
+	afterEach(() => olvidarPantallaFija());
+	test("recuerda sólo pantallas de pared y se libera al salir", () => {
+		guardarPantallaFija("/reporte-ventas");
+		expect(obtenerPantallaFija()).toBe("");
+		guardarPantallaFija("/pantalla-tecnicos");
+		expect(obtenerPantallaFija()).toBe("/pantalla-tecnicos");
+		olvidarPantallaFija();
+		expect(obtenerPantallaFija()).toBe("");
+	});
+});
+
+describe("menú de pantallas por rol", () => {
+	const { filtrarMenuPorRol } = jest.requireActual("./role-permissions");
+	const { sidebarItems } = jest.requireActual("../components/sidebar-menu");
+	const submenuPantallas = (rol) =>
+		filtrarMenuPorRol(sidebarItems, rol)
+			.find((item) => item.id === "pantallas")
+			?.submenu.map((sub) => sub.id) || null;
+	test("cada rol ve la pantalla que le toca", () => {
+		expect(submenuPantallas("admin")).toEqual(["pantalla-recepcion", "pantalla-tecnicos"]);
+		expect(submenuPantallas("recepcionista")).toEqual(["pantalla-recepcion"]);
+		expect(submenuPantallas("tecnico_radiologia")).toEqual(["pantalla-tecnicos"]);
+		expect(submenuPantallas("tecnico_recepcion")).toEqual(["pantalla-recepcion", "pantalla-tecnicos"]);
+		expect(submenuPantallas("quimico")).toBeNull();
+		expect(submenuPantallas("visitadora")).toBeNull();
+	});
+});

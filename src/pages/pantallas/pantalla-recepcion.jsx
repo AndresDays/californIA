@@ -28,7 +28,7 @@ const PantallaRecepcion = () => {
 	}, [sucursal]);
 
 	const { tarjetas, cargado, error, esNuevo, hora, sonidoPendiente, activarSonidoManual } =
-		usePantallaTablet({ canal: "pantalla-recepcion", consultar });
+		usePantallaTablet({ ruta: "/pantalla-recepcion", canal: "pantalla-recepcion", consultar });
 
 	const [principal, ...resto] = tarjetas;
 	const principalEsNuevo = principal && esNuevo(principal.id);

@@ -13,6 +13,7 @@ describe("sidebar shared menu", () => {
 			"Captura",
 			"Entrega",
 			"Recepción",
+			"Pantallas",
 			"Administración",
 			"Reportes",
 			"Visitadora",
