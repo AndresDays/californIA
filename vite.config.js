@@ -40,7 +40,11 @@ export default defineConfig(({ mode }) => {
           description: 'Sistema de diagnostico y operacion clinica de Central Diagnostico California',
           theme_color: '#020F23',
           background_color: '#020F23',
-          display: 'standalone',
+          // Pantalla completa en tablets Android: oculta la barra de estado y la
+          // de navegación del sistema. Donde no se admite (iOS, escritorio) el
+          // navegador cae a `standalone`.
+          display: 'fullscreen',
+          display_override: ['fullscreen', 'standalone'],
           orientation: 'any',
           start_url: '/',
           scope: '/',
