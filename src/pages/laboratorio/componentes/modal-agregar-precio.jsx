@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../lib/supabase-client';
+import { buscarEstudiosParaPrecio } from '../../../utils/busqueda-estudios-precio';
 import { consultarClientesSeleccionables } from '../../../utils/clientes-seleccionables';
 import './modal-agregar-precio.css';
 import { useNavegacionLista } from '../../../hooks/use-navegacion-lista';
@@ -13,6 +14,8 @@ const ModalAgregarPrecio = ({ isOpen, onClose, onSave, precioEditar = null }) =>
   const [empresaSeleccionada, setEmpresaSeleccionada] = useState('');
   const [empresas, setEmpresas] = useState([]);
   const [precio, setPrecio] = useState('');
+  // Cada tecla lanza una búsqueda; sólo se pinta la respuesta de la última.
+  const busquedaRef = useRef(0);
 
   const isEditMode = !!precioEditar;
 
@@ -24,7 +27,8 @@ const ModalAgregarPrecio = ({ isOpen, onClose, onSave, precioEditar = null }) =>
         setBuscarEstudio(precioEditar.descripcion || '');
         setEstudioSeleccionado({
           clave: precioEditar.clave,
-          descripcion: precioEditar.descripcion
+          descripcion: precioEditar.descripcion,
+          tipo: precioEditar.tipo
         });
         setEmpresaSeleccionada(precioEditar.cliente || '');
         setPrecio(precioEditar.precio?.toString() || '');
@@ -48,6 +52,7 @@ const ModalAgregarPrecio = ({ isOpen, onClose, onSave, precioEditar = null }) =>
   };
 
   const buscarEstudios = async (termino) => {
+    const busqueda = ++busquedaRef.current;
     if (termino.length < 2) {
       setEstudiosEncontrados([]);
       setShowBusqueda(false);
@@ -55,17 +60,10 @@ const ModalAgregarPrecio = ({ isOpen, onClose, onSave, precioEditar = null }) =>
     }
 
     try {
-      const { data, error } = await supabase
-        .from('estudios_lab_catalogo')
-        .select('id, clave, descripcion, area')
-        .or(`clave.ilike.%${termino}%,descripcion.ilike.%${termino}%`)
-        .order('clave')
-        .limit(10);
-
-      if (error) throw error;
-
-      setEstudiosEncontrados(data || []);
-      setShowBusqueda(data && data.length > 0);
+      const encontrados = await buscarEstudiosParaPrecio(supabase, termino);
+      if (busqueda !== busquedaRef.current) return;
+      setEstudiosEncontrados(encontrados);
+      setShowBusqueda(encontrados.length > 0);
     } catch (error) {
       console.error('Error al buscar estudios:', error);
       setEstudiosEncontrados([]);
@@ -105,7 +103,7 @@ const ModalAgregarPrecio = ({ isOpen, onClose, onSave, precioEditar = null }) =>
     }
 
     const precioData = {
-      tipo: 'Estudio',
+      tipo: estudioSeleccionado.tipo || 'Estudio',
       clave: estudioSeleccionado.clave,
       descripcion: estudioSeleccionado.descripcion,
       cliente: empresaSeleccionada,
@@ -175,7 +173,7 @@ const ModalAgregarPrecio = ({ isOpen, onClose, onSave, precioEditar = null }) =>
                 role="combobox"
                 aria-expanded={listaEstudiosAbierta}
                 aria-autocomplete="list"
-                placeholder="Buscar Estudio..."
+                placeholder="Buscar estudio de laboratorio, imagen o paquete..."
                 className="input-buscar-estudio"
                 disabled={isEditMode}
               />
@@ -190,6 +188,7 @@ const ModalAgregarPrecio = ({ isOpen, onClose, onSave, precioEditar = null }) =>
                       onClick={() => seleccionarEstudio(estudio)}
                     >
                       <strong>{estudio.clave}</strong> - {estudio.descripcion}
+                      {estudio.origen && <span className="search-result-origen-precio">{estudio.origen}</span>}
                     </div>
                   ))}
                 </div>
