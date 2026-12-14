@@ -110,6 +110,7 @@ const RECEPCIONISTA_PATHS = [
 	"/cierre-caja",
 	"/reporte-ventas",
 	"/pacientes",
+	"/pantalla-recepcion",
 	"/doctores",
 	"/perfil",
 ];
