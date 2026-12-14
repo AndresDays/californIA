@@ -46,6 +46,13 @@
 	gap: 1rem;
 }
 
+/* Convenio y tipo de estudio, uno al lado del otro. */
+.filtros-precios {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+}
+
 .filtro-empresa-grupo {
 	display: flex;
 	flex-direction: column;
