@@ -2,7 +2,8 @@ import React from 'react';
 import { createContext, useState, useEffect, useContext } from 'react'
 import { supabase } from '../lib/supabase-client'
 import { useSessionStore } from '../store/session-store'
-import { rutaInicialPorRol } from '../utils/role-permissions'
+import { puedeAccederRuta, rutaInicialPorRol } from '../utils/role-permissions'
+import { obtenerPantallaFija } from '../utils/pantalla-fija'
 import { borrarCacheDicom } from '../utils/cache-dicom-local'
 
 const AuthContext = createContext({});
@@ -124,10 +125,15 @@ export const AuthProvider = ({ children }) => {
 
       setUser(data.user)
       const perfil = await fetchEmpleadoActual(data.user.id)
+      // Una tablet de pared vuelve directo a su pantalla.
+      const pantallaFija = obtenerPantallaFija()
       return {
         data: {
           ...data,
-          redirectTo: rutaInicialPorRol(perfil?.rol),
+          redirectTo:
+            pantallaFija && puedeAccederRuta(perfil?.rol, pantallaFija)
+              ? pantallaFija
+              : rutaInicialPorRol(perfil?.rol),
         },
         error: null,
       }

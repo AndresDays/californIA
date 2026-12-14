@@ -29,7 +29,7 @@ const PantallaTecnicos = () => {
 	}, [sucursal]);
 
 	const { tarjetas, cargado, error, esNuevo, hora, sonidoPendiente, activarSonidoManual } =
-		usePantallaTablet({ canal: "pantalla-tecnicos", consultar });
+		usePantallaTablet({ ruta: "/pantalla-tecnicos", canal: "pantalla-tecnicos", consultar });
 
 	const [siguiente, ...despues] = tarjetas;
 	const hayNuevo = tarjetas.some((tarjeta) => esNuevo(tarjeta.id));

@@ -7,6 +7,7 @@ import ModalNotificacionGlobal from './components/modal-notificacion-global';
 import PwaUpdatePrompt from './components/pwa-update-prompt';
 import { ActualizacionAppProvider } from './context/actualizacion-app-context';
 import { AuthProvider } from './context/auth-context';
+import { obtenerPantallaFija } from './utils/pantalla-fija';
 
 const ForgotPassword = lazy(() => import('./pages/forgot-password'));
 const Dashboard = lazy(() => import('./pages/home'));
@@ -65,6 +66,10 @@ const OrdenesMedicas = lazy(() => import('./pages/visitadora/ordenes'));
 const ReportesVisitadora = lazy(() => import('./pages/visitadora/reportes'));
 const ReferidosVisitadora = lazy(() => import('./pages/visitadora/referidos'));
 
+// La app instalada abre en "/". Una tablet de pared va directo a su pantalla
+// (si no hay sesión, ProtectedRoute la manda a iniciarla y luego regresa).
+const Inicio = () => <Navigate to={obtenerPantallaFija() || '/login'} replace />;
+
 const B = ({ children }) => <AppBoundary>{children}</AppBoundary>;
 
 const P = ({ children }) => (
@@ -80,7 +85,7 @@ function App() {
 				<AuthProvider>
 					<Suspense fallback={<LoadingSpinner texto="Cargando pantalla..." />}>
 						<Routes>
-							<Route path="/" element={<Navigate to="/login" replace />} />
+							<Route path="/" element={<Inicio />} />
 
 							<Route path="/login" element={<B><Login /></B>} />
 							<Route path="/forgot-password" element={<B><ForgotPassword /></B>} />

@@ -285,6 +285,12 @@ const unirMenus = (items = [], menuA = [], menuB = []) => {
 		.filter(Boolean);
 };
 
+const soloPantallaTecnicos = (item) => ({
+	...item,
+	path: "/pantalla-tecnicos",
+	submenu: item.submenu?.filter((subItem) => subItem.id === "pantalla-tecnicos"),
+});
+
 const filtrarMenuPorRolBase = (items = [], rol) => {
 	// Para la visitadora el módulo es casi todo su menú; de Administración se le
 	// deja únicamente el catálogo de doctores.
@@ -317,9 +323,16 @@ const filtrarMenuPorRolBase = (items = [], rol) => {
 		);
 	}
 	if (normalizarRolPermisos(rol) === ROL_TECNICO_RADIOLOGIA) {
-		return filtrarMenuPorRolBase(
-			items.filter((item) => !TECNICO_RADIOLOGIA_MENU_BLOQUEADO.has(item.id)),
-			"quimico",
+		// Su menú es el de química, que no trae pantallas: la de técnicos se
+		// agrega aparte, en su lugar del menú original.
+		const pantallas = items.find((item) => item.id === "pantallas");
+		return unirMenus(
+			items,
+			filtrarMenuPorRolBase(
+				items.filter((item) => !TECNICO_RADIOLOGIA_MENU_BLOQUEADO.has(item.id)),
+				"quimico",
+			),
+			pantallas ? [soloPantallaTecnicos(pantallas)] : [],
 		);
 	}
 
@@ -330,6 +343,14 @@ const filtrarMenuPorRolBase = (items = [], rol) => {
 				if (item.id === "calendario") return item;
 				if (item.id === "nuevo-paciente" || item.id === "entrega") return item;
 				if (item.id === "recepcion") return item;
+				if (item.id === "pantallas") {
+					return {
+						...item,
+						submenu: item.submenu?.filter(
+							(subItem) => subItem.id === "pantalla-recepcion",
+						),
+					};
+				}
 				if (item.id === "administracion") {
 					return {
 						...item,
@@ -368,6 +389,10 @@ const filtrarMenuPorRolBase = (items = [], rol) => {
 		return sinModuloVisitadora(items)
 			.map((item) => {
 				if (item.id === "recepcion" || item.id === "reportes") return null;
+				// Química y médicos no usan ninguna; el técnico, la de técnicos.
+				if (item.id === "pantallas") {
+					return normalizarRolPermisos(rol) === "tecnico" ? soloPantallaTecnicos(item) : null;
+				}
 				if (item.id === "administracion") {
 					return {
 						...item,
