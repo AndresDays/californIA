@@ -15,6 +15,10 @@ export const resolverTiposEstudioConvenio = ({
 	empresas = [],
 	idEmpresaSeleccionada = null,
 	reglasConvenio = [],
+	// Clientes de porcentaje (10%, 20%, 30%): se les ofrecen los tipos de todas
+	// las empresas, no sólo los de la elegida. Cada estudio se factura después
+	// por la empresa de su catálogo.
+	todasLasEmpresas = false,
 } = {}) => {
 	const operativaPorId = new Map(
 		empresas.map((empresa) => [
@@ -69,7 +73,7 @@ export const resolverTiposEstudioConvenio = ({
 			) {
 				return;
 			}
-		} else if (String(fila.id_empresa) !== String(idEmpresaSeleccionada)) {
+		} else if (!todasLasEmpresas && String(fila.id_empresa) !== String(idEmpresaSeleccionada)) {
 			return;
 		}
 

@@ -58,6 +58,7 @@ import {
 import {
 	clienteParaPrecios,
 	descuentoDeCliente,
+	esClienteDeDescuento,
 } from "../../utils/descuento-cliente";
 import {
 	cargarPreciosCliente,
@@ -623,6 +624,11 @@ const NuevoPaciente = () => {
 		};
 	}, [estudiosSeleccionados, clientes, reglasPorCliente]);
 
+	// Un cliente de porcentaje (10%, 20%, 30%) ve los tipos y estudios de todas
+	// las empresas: es un particular con descuento, no un convenio.
+	const clienteEsDeDescuento = esClienteDeDescuento(
+		clientes.find((cli) => cli.id_cliente?.toString() === clienteSeleccionado?.toString())?.nombre,
+	);
 	// Los tipos dependen de la empresa y del convenio del paciente: al cambiar
 	// cualquiera de los dos se vuelven a resolver.
 	useEffect(() => {
@@ -631,7 +637,7 @@ const NuevoPaciente = () => {
 		} else {
 			setTiposEstudio([]);
 		}
-	}, [empresaSeleccionada, reglasConvenio, empresas]);
+	}, [empresaSeleccionada, reglasConvenio, empresas, clienteEsDeDescuento]);
 
 	useEffect(() => {
 		if (!citaIdDesdeDashboard || estudiosDisponibles.length === 0) return;
@@ -1372,6 +1378,7 @@ const NuevoPaciente = () => {
 				empresas,
 				idEmpresaSeleccionada: idEmpresa,
 				reglasConvenio,
+				todasLasEmpresas: clienteEsDeDescuento,
 			});
 
 			setTiposEstudio(tiposFiltrados);
@@ -2090,8 +2097,8 @@ const NuevoPaciente = () => {
 		tipos: tiposEstudio,
 		estudios: estudiosDisponibles,
 		clavesConPrecio,
-		empresaId: empresaSeleccionada,
-		empresaNombre: empresaActual?.nombre || "",
+		empresaId: clienteEsDeDescuento ? "" : empresaSeleccionada,
+		empresaNombre: clienteEsDeDescuento ? "" : empresaActual?.nombre || "",
 		reglasConvenio,
 	});
 	const tipoEstudioActual = tiposEstudioVisibles.find(
@@ -2104,8 +2111,8 @@ const NuevoPaciente = () => {
 	const filtrosCatalogo = {
 		estudios: estudiosDisponibles,
 		busqueda: buscarEstudio,
-		empresaId: empresaSeleccionada,
-		empresaNombre: empresaActual?.nombre || "",
+		empresaId: clienteEsDeDescuento ? "" : empresaSeleccionada,
+		empresaNombre: clienteEsDeDescuento ? "" : empresaActual?.nombre || "",
 		tipoNombre: tipoEstudioActual?.nombre || "",
 		reglasConvenio,
 		exigirTipo: true,

@@ -81,5 +81,22 @@ export const resolverClavesConPrecio = (precios, estudios = []) => {
 // estudios a lo que tenga precio de particular; se le ofrece todo y cada
 // estudio se cobra con su precio de particular menos el porcentaje. El resto
 // de los clientes sigue limitado a su tarifario.
-export const resolverClavesConPrecioCliente = (precios, estudios = [], nombreCliente = "") =>
-	esClienteDeDescuento(nombreCliente) ? null : resolverClavesConPrecio(precios, estudios);
+//
+// Un cliente de veterinarios cobra la veterinaria con el precio de particular:
+// si su lista sólo trae laboratorio, se le suman todos los estudios de
+// veterinaria (resonancias, tomografías, rayos X y ultrasonidos de mascota).
+export const esClienteVeterinario = (nombreCliente = "") =>
+	/veterinari|mascota|\bpets?\b/.test(normalizarDescripcionEstudio(nombreCliente));
+
+export const resolverClavesConPrecioCliente = (precios, estudios = [], nombreCliente = "") => {
+	if (esClienteDeDescuento(nombreCliente)) return null;
+	const claves = resolverClavesConPrecio(precios, estudios);
+	if (!claves || !esClienteVeterinario(nombreCliente)) return claves;
+	const conVeterinaria = new Set(claves);
+	estudios.forEach((estudio) => {
+		if (estudio?.modalidad === "veterinaria" && estudio.clave) {
+			conVeterinaria.add(normalizarClaveEstudio(estudio.clave));
+		}
+	});
+	return conVeterinaria;
+};

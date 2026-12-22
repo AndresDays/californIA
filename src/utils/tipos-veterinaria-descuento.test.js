@@ -66,3 +66,50 @@ describe("veterinaria", () => {
 		expect(claves({ tipoNombre: "Veterinaria", clavesConPrecio: new Set(["US-ABD"]) })).toEqual([]);
 	});
 });
+
+describe("ajustes tras revisar en producción", () => {
+	const { resolverTiposEstudioConvenio } = jest.requireActual("./tipos-estudio-convenio");
+	const empresas = [
+		{ id_empresa: 1, nombre: "CENTRAL DIAGNOSTICA CALIFORNIA" },
+		{ id_empresa: 2, nombre: "CENTRO INTEGRAL DE DIAGNOSTICO POR IMAGEN" },
+	];
+	const filas = [
+		{ id_empresa: 1, tipos_estudio: { id_tipo_estudio: 1, nombre: "Laboratorio" } },
+		{ id_empresa: 1, tipos_estudio: { id_tipo_estudio: 2, nombre: "Resonancia" } },
+		{ id_empresa: 2, tipos_estudio: { id_tipo_estudio: 3, nombre: "Tomografia" } },
+		{ id_empresa: 2, tipos_estudio: { id_tipo_estudio: 4, nombre: "Ultrasonido" } },
+	];
+
+	test("con cliente de porcentaje salen los tipos de todas las empresas", () => {
+		const nombres = (todasLasEmpresas) =>
+			resolverTiposEstudioConvenio({ filas, empresas, idEmpresaSeleccionada: 1, todasLasEmpresas }).map((t) => t.nombre);
+		expect(nombres(false)).toEqual(["Laboratorio", "Resonancia"]);
+		expect(nombres(true)).toEqual(["Laboratorio", "Resonancia", "Tomografia", "Ultrasonido"]);
+	});
+
+	test("sin filtro de empresa, el cliente de porcentaje ve estudios de CDI con CDC elegida", () => {
+		const tac = { ...imagen("TAC-CRANEO", "TAC CRANEO", "tomografia"), id_empresa: 2, empresa_operativa: "CDI" };
+		const conEmpresa = filtrarEstudiosCatalogo({ estudios: [tac], empresaId: "1", empresaNombre: "CDC", tipoNombre: "Tomografia" });
+		const sinEmpresa = filtrarEstudiosCatalogo({ estudios: [tac], empresaId: "", empresaNombre: "", tipoNombre: "Tomografia" });
+		expect(conEmpresa).toHaveLength(0);
+		expect(sinEmpresa).toHaveLength(1);
+	});
+
+	test("el cliente VETERINARIOS con lista de sólo laboratorio gana toda la veterinaria", () => {
+		const lab = { id: "laboratorio-1", modulo: "laboratorio", clave: "BH", descripcion: "BIOMETRIA", modalidad: "laboratorio" };
+		const estudios = [lab, ...catalogo];
+		const tarifario = precios(["BH"]);
+		const clavesVet = resolverClavesConPrecioCliente(tarifario, estudios, "VETERINARIOS");
+		expect([...clavesVet].sort()).toEqual(["BH", "VET-RM-CRANEO-SIMPLE", "VET-RX-TORAX"]);
+		const visibles = filtrarTiposConEstudiosConPrecio({
+			tipos: [{ id_tipo_estudio: 9, nombre: "Laboratorio" }, ...tipos],
+			estudios,
+			clavesConPrecio: clavesVet,
+			empresaId: "1",
+			empresaNombre: "CDC",
+		}).map((t) => t.nombre);
+		expect(visibles).toEqual(["Laboratorio", "Veterinaria", "Resonancias PET"]);
+		// Otro cliente con la misma lista sigue sólo con laboratorio.
+		expect([...resolverClavesConPrecioCliente(tarifario, estudios, "TERRONERA")]).toEqual(["BH"]);
+	});
+});

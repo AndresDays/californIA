@@ -45,6 +45,7 @@ import {
 import {
 	clienteParaPrecios,
 	descuentoDeCliente,
+	esClienteDeDescuento,
 } from "../../../utils/descuento-cliente";
 import {
 	cargarPreciosCliente,
@@ -140,12 +141,17 @@ const Cotizacion = () => {
 		setShowBusquedaEstudios(false);
 	}, [empresaSeleccionada]);
 
+	// Un cliente de porcentaje (10%, 20%, 30%) ve los tipos y estudios de todas
+	// las empresas: es un particular con descuento, no un convenio.
+	const clienteEsDeDescuento = esClienteDeDescuento(
+		clientes.find((cli) => cli.id_cliente?.toString() === clienteSeleccionado?.toString())?.nombre,
+	);
 	// Los tipos si dependen del convenio y del catalogo de empresas, porque el
 	// convenio puede facturar por una empresa estudios que estan en la otra.
 	useEffect(() => {
 		if (empresaSeleccionada) cargarTiposEstudio(empresaSeleccionada);
 		else setTiposEstudio([]);
-	}, [empresaSeleccionada, reglasConvenio, empresas]);
+	}, [empresaSeleccionada, reglasConvenio, empresas, clienteEsDeDescuento]);
 	// Clientes como 10%, 20% o 30% son un descuento de mostrador: al elegirlos
 	// los estudios que se agreguen llevan su porcentaje, y al cambiar a otro
 	// cliente los siguientes van sin él. Lo ya agregado no cambia.
@@ -232,6 +238,7 @@ const Cotizacion = () => {
 					empresas,
 					idEmpresaSeleccionada: idEmpresa,
 					reglasConvenio,
+					todasLasEmpresas: clienteEsDeDescuento,
 				}),
 			);
 		} catch (error) {
@@ -768,8 +775,8 @@ const Cotizacion = () => {
 		tipos: tiposEstudio,
 		estudios: estudiosDisponibles,
 		clavesConPrecio,
-		empresaId: empresaSeleccionada,
-		empresaNombre: empresaActual?.nombre || "",
+		empresaId: clienteEsDeDescuento ? "" : empresaSeleccionada,
+		empresaNombre: clienteEsDeDescuento ? "" : empresaActual?.nombre || "",
 		reglasConvenio,
 	});
 	const tipoEstudioActual = tiposEstudioVisibles.find(
@@ -817,8 +824,8 @@ const Cotizacion = () => {
 	const filtrosCatalogo = {
 		estudios: estudiosDisponibles,
 		busqueda: buscarEstudio,
-		empresaId: empresaSeleccionada,
-		empresaNombre: empresaActual?.nombre || "",
+		empresaId: clienteEsDeDescuento ? "" : empresaSeleccionada,
+		empresaNombre: clienteEsDeDescuento ? "" : empresaActual?.nombre || "",
 		tipoNombre: tipoEstudioActual?.nombre || "",
 		reglasConvenio,
 		exigirTipo: true,
