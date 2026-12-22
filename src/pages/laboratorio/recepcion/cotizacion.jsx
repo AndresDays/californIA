@@ -48,7 +48,7 @@ import {
 } from "../../../utils/descuento-cliente";
 import {
 	cargarPreciosCliente,
-	resolverClavesConPrecio,
+	resolverClavesConPrecioCliente,
 } from "../../../utils/precios-cliente";
 import {
 	ORIGEN_PRECIO,
@@ -756,9 +756,10 @@ const Cotizacion = () => {
 	const empresaActual = empresas.find(
 		(empresa) => empresa.id_empresa?.toString() === empresaSeleccionada?.toString(),
 	);
-	const clavesConPrecio = resolverClavesConPrecio(
+	const clavesConPrecio = resolverClavesConPrecioCliente(
 		preciosCliente,
 		estudiosDisponibles,
+		clientes.find((cli) => cli.id_cliente?.toString() === clienteSeleccionado?.toString())?.nombre,
 	);
 	// El select ofrece sólo los tipos en los que el cliente tiene estudios con
 	// precio: con CDI e ISSSTE salían todos los de imagen aunque su convenio

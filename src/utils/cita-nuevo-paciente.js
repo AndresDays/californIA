@@ -19,10 +19,38 @@ export const resolverEmpresaOperativaCatalogo = (empresaNombre = "") => {
 	return "";
 };
 
+const esTextoVeterinaria = (texto = "") => /veterinari|mascota|\bpets?\b/.test(texto);
+
+// Dentro de veterinaria, un tipo puede nombrar una sola modalidad -"Resonancias
+// PET"-: entonces sólo se ofrecen esos estudios (sus descripciones empiezan con
+// RM, TAC, RX o US). "Veterinaria" a secas ofrece todos.
+const PREFIJO_VETERINARIA = [
+	[/resonancia|\brm\b/, "rm"],
+	[/tomografia|\btac\b/, "tac"],
+	[/radiologia|radiografia|rayos|\brx\b/, "rx"],
+	[/ultrasonido|ultrasonografia|\bus\b/, "us"],
+];
+
+export const prefijoVeterinariaDesdeTipo = (tipoNombre = "") => {
+	const texto = normalizarTexto(tipoNombre);
+	if (!esTextoVeterinaria(texto)) return "";
+	return PREFIJO_VETERINARIA.find(([patron]) => patron.test(texto))?.[1] || "";
+};
+
+const coincidePrefijoVeterinaria = (estudio = {}, prefijo = "") => {
+	if (!prefijo) return true;
+	const descripcion = normalizarTexto(estudio.descripcion);
+	const clave = normalizarTexto(estudio.clave);
+	return descripcion.startsWith(`${prefijo} `) || clave.startsWith(`vet-${prefijo}-`);
+};
+
 export const resolverModalidadDesdeTipo = (tipoNombre = "") => {
 	const texto = normalizarTexto(tipoNombre);
 	if (!texto) return "";
 	if (/laboratorio|lab/.test(texto)) return "laboratorio";
+	// Va antes que las modalidades: "Resonancias PET" o "RM mascotas" son
+	// estudios de veterinaria, no la resonancia de personas.
+	if (esTextoVeterinaria(texto)) return "veterinaria";
 	if (/resonancia|\brm\b/.test(texto)) return "resonancia";
 	if (/ultrasonido|ultrasonografia|\bus\b/.test(texto)) return "ultrasonido";
 	if (/tomografia|\btac\b/.test(texto)) return "tomografia";
@@ -99,12 +127,28 @@ export const filtrarEstudiosCatalogo = ({
 	const modalidad = resolverModalidadDesdeTipo(tipoNombre);
 	const tieneTipoSeleccionado = Boolean(normalizarTexto(tipoNombre));
 	const tipoEsLaboratorio = modalidad === "laboratorio";
+	const prefijoVeterinaria = prefijoVeterinariaDesdeTipo(tipoNombre);
+	// Un cliente que ya tiene precio en algún estudio de veterinaria la maneja:
+	// se le ofrece toda, aunque su lista no traiga cada estudio.
+	const clienteManejaVeterinaria = Boolean(
+		clavesPermitidas?.size &&
+			estudios.some(
+				(estudio) =>
+					estudio.modalidad === "veterinaria" &&
+					clavesPermitidas.has(normalizarClaveEstudio(estudio.clave)),
+			),
+	);
 
 	return estudios.filter((estudio) => {
 		// Los paquetes se ofrecen a todos los clientes: no dependen de que el
 		// convenio los tenga en su tarifario.
+		// La veterinaria tampoco, para quien ya la maneja: lo que falte en su
+		// lista se cobra con el precio de particular, así que el cliente de
+		// veterinarios no se queda sin las resonancias de mascota por no
+		// tenerlas en su tarifario.
 		if (
 			!estudio.es_paquete &&
+			!(clienteManejaVeterinaria && estudio.modalidad === "veterinaria") &&
 			clavesPermitidas?.size &&
 			!clavesPermitidas.has(normalizarClaveEstudio(estudio.clave))
 		) {
@@ -145,6 +189,9 @@ export const filtrarEstudiosCatalogo = ({
 		}
 
 		if (modalidad && estudio.modalidad !== modalidad) return false;
+		if (modalidad === "veterinaria" && !coincidePrefijoVeterinaria(estudio, prefijoVeterinaria)) {
+			return false;
+		}
 
 		return true;
 	});

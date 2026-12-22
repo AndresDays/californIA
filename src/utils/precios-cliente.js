@@ -2,6 +2,7 @@ import {
 	normalizarClaveEstudio,
 	normalizarDescripcionEstudio,
 } from "./cita-nuevo-paciente";
+import { esClienteDeDescuento } from "./descuento-cliente";
 
 // Los convenios (IMSS, ISSSTE) sólo tienen precio para parte del catálogo. Se
 // carga su lista de precios para que la búsqueda de estudios ofrezca nada más
@@ -74,3 +75,11 @@ export const resolverClavesConPrecio = (precios, estudios = []) => {
 
 	return permitidas.size > 0 ? permitidas : null;
 };
+
+// Un cliente de porcentaje (10%, 20%, 30%) no es un convenio con lista
+// propia: es un particular con descuento. No se le recortan los tipos ni los
+// estudios a lo que tenga precio de particular; se le ofrece todo y cada
+// estudio se cobra con su precio de particular menos el porcentaje. El resto
+// de los clientes sigue limitado a su tarifario.
+export const resolverClavesConPrecioCliente = (precios, estudios = [], nombreCliente = "") =>
+	esClienteDeDescuento(nombreCliente) ? null : resolverClavesConPrecio(precios, estudios);
