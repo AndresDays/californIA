@@ -61,7 +61,7 @@ import {
 } from "../../utils/descuento-cliente";
 import {
 	cargarPreciosCliente,
-	resolverClavesConPrecio,
+	resolverClavesConPrecioCliente,
 } from "../../utils/precios-cliente";
 import { formatearFechaHoraMexicoLocal } from "../../utils/fecha-mexico";
 import {
@@ -2078,9 +2078,10 @@ const NuevoPaciente = () => {
 	// Se resuelve contra el catálogo cargado: si el tarifario del cliente no
 	// cruza con ninguna clave, no se filtra nada en lugar de dejar la búsqueda
 	// vacía.
-	const clavesConPrecio = resolverClavesConPrecio(
+	const clavesConPrecio = resolverClavesConPrecioCliente(
 		preciosCliente,
 		estudiosDisponibles,
+		clienteActual?.nombre,
 	);
 	// El select ofrece sólo los tipos en los que el cliente tiene estudios con
 	// precio: con CDI e ISSSTE salían todos los de imagen aunque su convenio
